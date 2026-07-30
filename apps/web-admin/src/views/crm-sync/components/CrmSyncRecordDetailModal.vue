@@ -42,7 +42,7 @@ function statusLabel(status: string) {
         <DescriptionsItem :span="2" label="失败原因">{{ detail.failureReason || '-' }}</DescriptionsItem>
       </Descriptions>
       <div class="crm-sync-detail__section">执行历史</div>
-      <Table :columns="attemptColumns" :data-source="detail.attempts" :pagination="false" :row-key="(item) => item.id" size="small">
+      <Table :columns="attemptColumns" :data-source="detail.attempts" :pagination="false" :row-key="(item) => item.id" :scroll="{ x: 720 }" size="small">
         <template #bodyCell="{ column, record }">
           <Tag v-if="column.key === 'status'" :color="statusColor(record.status)">{{ statusLabel(record.status) }}</Tag>
         </template>

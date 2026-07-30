@@ -7,6 +7,7 @@ import type {
 import { reactive, shallowRef, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import {
   Button,
   Card,
@@ -194,7 +195,9 @@ watch(
         <Card title="RD 研发项目"
           ><template #extra
             ><div class="research__actions">
-              <Button @click="generationOpen = true">自动匹配草稿</Button
+              <Button @click="generationOpen = true"
+                ><IconifyIcon class="size-4" icon="lucide:sparkles" />AI
+                生成研发项目草稿</Button
               ><EnterpriseMaterialTemplateActions
                 :enterprise-id="enterpriseId()"
                 template-id="rd-info"
@@ -209,6 +212,7 @@ watch(
             :data-source="rows"
             :pagination="false"
             :row-key="(record: EnterpriseWorkspaceResearchProject) => record.id"
+            :scroll="{ x: 900 }"
             ><template #bodyCell="{ column, record }"
               ><template v-if="column.key === 'kyProjectStatus'"
                 ><Tag

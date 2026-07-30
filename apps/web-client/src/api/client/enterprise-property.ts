@@ -177,6 +177,25 @@ export namespace ClientEnterprisePropertyApi {
     drafts: Array<AiDraft<ResearchGenerationDraftPayload>>;
     taskId: string;
     total: number;
+    warning: null | string;
+  }
+
+  export interface ResearchAutoMatchPreviewItem {
+    category: string;
+    ipIds: string[];
+    ipNames: string[];
+    plannedYear: number;
+    technicalField: string;
+    transformationIds: string[];
+  }
+
+  export interface ResearchAutoMatchPreview {
+    availableIpCount: number;
+    blockedReasons: string[];
+    candidateCount: number;
+    items: ResearchAutoMatchPreviewItem[];
+    skippedIpCount: number;
+    targetCount: number;
   }
 
   export interface ProductServiceGenerationSource {
@@ -278,6 +297,7 @@ export namespace ClientEnterprisePropertyApi {
     inventor?: null | string;
     ip_code?: null | string;
     ip_level?: null | string;
+    ip_tech_category?: null | string;
     is_core_ip?: null | 0 | 1;
     obtain_method?: null | string;
     related_ps_ids?: null | string;
@@ -625,8 +645,10 @@ async function getClientTransformationGenerationSourcesApi() {
 }
 
 async function createClientTransformationGenerationTaskApi(data: {
+  businessMode?: 'auto' | 'mixed' | 'product' | 'service';
   includeExisting?: boolean;
   ipIds?: Array<number | string>;
+  targetCount?: number;
 }) {
   return requestClient.post<ClientEnterprisePropertyApi.TransformationGenerationResult>(
     '/client/enterprise/property/transformation/generation/tasks',
@@ -706,9 +728,20 @@ async function createClientResearchGenerationTaskApi(data: {
 
 async function createClientResearchAutoMatchTaskApi(data?: {
   ipIds?: Array<number | string>;
+  targetCount?: number;
 }) {
   return requestClient.post<ClientEnterprisePropertyApi.ResearchGenerationResult>(
     '/client/enterprise/property/research/generation/auto-match/tasks',
+    data ?? {},
+  );
+}
+
+async function previewClientResearchAutoMatchApi(data?: {
+  ipIds?: Array<number | string>;
+  targetCount?: number;
+}) {
+  return requestClient.post<ClientEnterprisePropertyApi.ResearchAutoMatchPreview>(
+    '/client/enterprise/property/research/generation/auto-match/preview',
     data ?? {},
   );
 }
@@ -760,6 +793,15 @@ async function deleteClientResearchGenerationDraftApi(id: number | string) {
   );
 }
 
+async function deleteClientResearchGenerationDraftsApi(
+  ids: Array<number | string>,
+) {
+  return requestClient.post<ClientEnterprisePropertyApi.IpRecognitionRejectResult>(
+    '/client/enterprise/property/research/generation/drafts/batch-delete',
+    { ids },
+  );
+}
+
 async function getClientProductServiceGenerationSourcesApi() {
   return requestClient.get<ClientEnterprisePropertyApi.ProductServiceGenerationSourceList>(
     '/client/enterprise/property/product-service/generation/sources',
@@ -767,8 +809,10 @@ async function getClientProductServiceGenerationSourcesApi() {
 }
 
 async function createClientProductServiceGenerationTaskApi(data: {
+  businessMode?: 'auto' | 'mixed' | 'product' | 'service';
   includeExisting?: boolean;
   rdIds?: Array<number | string>;
+  targetCount?: number;
 }) {
   return requestClient.post<ClientEnterprisePropertyApi.ProductServiceGenerationResult>(
     '/client/enterprise/property/product-service/generation/tasks',
@@ -848,6 +892,7 @@ export {
   createClientIpRecognitionTaskApi,
   createClientProductServiceGenerationTaskApi,
   createClientResearchAutoMatchTaskApi,
+  previewClientResearchAutoMatchApi,
   createClientResearchGenerationTaskApi,
   createClientTransformationGenerationTaskApi,
   createClientIntellectualPropertyApi,
@@ -859,6 +904,7 @@ export {
   deleteClientProductServiceGenerationDraftApi,
   deleteClientProductServiceApi,
   deleteClientResearchGenerationDraftApi,
+  deleteClientResearchGenerationDraftsApi,
   deleteClientResearchProjectApi,
   deleteClientTransformationGenerationDraftApi,
   deleteClientTransformationApi,

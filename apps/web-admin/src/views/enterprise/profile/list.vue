@@ -2,11 +2,12 @@
 import type { EnterpriseProfileItem } from '#/api';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
+import { Plus } from '@vben/icons';
 
 import { onMounted, shallowRef, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { Card } from 'antdv-next';
+import { Button, Card } from 'antdv-next';
 
 import { getEnterpriseProfileDetailApi, getEnterpriseProfilesApi } from '#/api';
 import { useEnterpriseContextStore } from '#/store';
@@ -19,6 +20,7 @@ import EnterpriseWorkspaceOverview from './components/EnterpriseWorkspaceOvervie
 import AccountManager from './modules/account-manager.vue';
 import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
+import ImportWizard from './modules/import-wizard.vue';
 
 defineOptions({ name: 'EnterpriseProfileList' });
 
@@ -45,6 +47,10 @@ const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
 });
 const [AccountManagerDrawer, accountManagerDrawerApi] = useVbenDrawer({
   connectedComponent: AccountManager,
+  destroyOnClose: true,
+});
+const [ImportWizardDrawer, importWizardDrawerApi] = useVbenDrawer({
+  connectedComponent: ImportWizard,
   destroyOnClose: true,
 });
 
@@ -79,6 +85,16 @@ function changePage(nextPage: number, nextPageSize: number) {
   page.value = nextPage;
   pageSize.value = nextPageSize;
   void load();
+}
+
+function openCreate() {
+  importWizardDrawerApi.open();
+}
+
+function handleCreateSuccess(enterpriseId: string) {
+  enterpriseContextStore.setCurrentEnterprise(enterpriseId);
+  search();
+  void workspaceOverviewRef.value?.refresh();
 }
 
 async function openEdit(row: EnterpriseProfileItem) {
@@ -141,6 +157,7 @@ onMounted(() => {
     <FormModal @success="search" />
     <DetailDrawer />
     <AccountManagerDrawer />
+    <ImportWizardDrawer @success="handleCreateSuccess" />
     <div class="enterprise-profile-page">
       <EnterpriseWorkspaceOverview
         ref="workspaceOverview"
@@ -149,6 +166,12 @@ onMounted(() => {
       />
       <Card>
         <template #title>企业列表</template>
+        <template #extra>
+          <Button type="primary" @click="openCreate">
+            <Plus class="size-4" />
+            添加企业
+          </Button>
+        </template>
         <EnterpriseCardFilters
           v-model:filters="filters"
           @reset="reset"

@@ -2,7 +2,7 @@
 import type { EnterpriseWorkspaceIpRecognitionDraft } from '#/api';
 import type { TableColumnsType } from 'antdv-next';
 
-import { computed, reactive, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onUnmounted, reactive, shallowRef, useTemplateRef, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -38,6 +38,7 @@ const approving = shallowRef(false);
 const editing = shallowRef<EnterpriseWorkspaceIpRecognitionDraft>();
 const editorOpen = shallowRef(false);
 const saving = shallowRef(false);
+let pollingTimer: ReturnType<typeof setTimeout> | undefined;
 const editForm = reactive({
   apply_date: '',
   authorize_date: '',
@@ -49,6 +50,12 @@ const editForm = reactive({
 
 const reviewDrafts = computed(() =>
   drafts.value.filter((draft) => draft.status === 'reviewing'),
+);
+const processingDrafts = computed(() =>
+  drafts.value.filter((draft) => draft.status === 'processing'),
+);
+const failedDrafts = computed(() =>
+  drafts.value.filter((draft) => draft.status === 'failed'),
 );
 const selectedReviewDrafts = computed(() =>
   reviewDrafts.value.filter((draft) => selectedIds.value.includes(draft.id)),
@@ -72,16 +79,18 @@ watch(
   ([visible]) => {
     if (visible) {
       void loadDrafts();
+    } else {
+      stopPolling();
     }
   },
 );
 
 function getStatusLabel(status: string) {
-  return { approved: '已入库', rejected: '已作废', reviewing: '待审核' }[status] ?? status;
+  return { approved: '已入库', failed: '识别失败', processing: '识别中', rejected: '已作废', reviewing: '待审核' }[status] ?? status;
 }
 
 function getStatusColor(status: string) {
-  return { approved: 'success', rejected: 'default', reviewing: 'processing' }[status] ?? 'default';
+  return { approved: 'success', failed: 'error', processing: 'processing', rejected: 'default', reviewing: 'warning' }[status] ?? 'default';
 }
 
 function getPropertyType(value: null | number | undefined) {
@@ -106,8 +115,29 @@ async function loadDrafts() {
       .map((draft) => draft.id);
   } finally {
     loading.value = false;
+    syncPolling();
   }
 }
+
+function stopPolling() {
+  if (pollingTimer) {
+    clearTimeout(pollingTimer);
+    pollingTimer = undefined;
+  }
+}
+
+function syncPolling() {
+  stopPolling();
+  if (open.value && processingDrafts.value.length > 0) {
+    pollingTimer = setTimeout(() => void loadDrafts(), 2000);
+  }
+}
+
+function isProcessing(draft: EnterpriseWorkspaceIpRecognitionDraft) {
+  return draft.status === 'processing';
+}
+
+onUnmounted(stopPolling);
 
 function chooseFiles() {
   fileInputRef.value?.click();
@@ -133,8 +163,8 @@ async function uploadFiles(files: File[]) {
   uploading.value = true;
   try {
     const result = await uploadEnterpriseWorkspaceIpRecognitionPdfsApi(props.enterpriseId, pdfFiles);
-    message.success(`已上传 ${result.total} 个 PDF，识别任务已在后台创建，可关闭窗口后继续处理其他工作。`);
-    open.value = false;
+    await loadDrafts();
+    message.success(`已上传 ${result.total} 个 PDF，正在识别。`);
   } finally {
     uploading.value = false;
   }
@@ -238,7 +268,9 @@ async function approveSelected() {
     <div class="recognition-modal">
       <div class="recognition-modal__toolbar">
         <div class="recognition-modal__summary">
+          <span>识别中 {{ processingDrafts.length }} 条</span>
           <span>待审核 {{ reviewDrafts.length }} 条</span>
+          <span>识别失败 {{ failedDrafts.length }} 条</span>
           <span>已入库 {{ drafts.filter((item) => item.status === 'approved').length }} 条</span>
         </div>
         <div class="recognition-modal__actions">
@@ -257,8 +289,8 @@ async function approveSelected() {
           <Tag v-else-if="column.key === 'confidence'" :color="confidenceColor(record.draftPayload.confidence)">{{ record.draftPayload.confidence ?? '-' }}</Tag>
           <span v-else-if="column.key === 'note'" class="recognition-modal__note">{{ record.draftPayload.recognition_note || record.draftPayload.review_warnings?.join('；') || '-' }}</span>
           <div v-else-if="column.key === 'actions'" class="recognition-modal__row-actions">
-            <Button size="small" type="link" :disabled="record.status === 'approved'" @click="openEditor(record)">编辑</Button>
-            <Button v-if="record.status !== 'approved'" size="small" type="link" @click="retryDraft(record)">重新识别</Button>
+            <Button size="small" type="link" :disabled="record.status === 'approved' || isProcessing(record)" @click="openEditor(record)">编辑</Button>
+            <Button v-if="record.status !== 'approved'" size="small" type="link" :disabled="isProcessing(record)" @click="retryDraft(record)">重新识别</Button>
             <Button v-if="record.status === 'reviewing'" danger size="small" type="link" @click="rejectDraft(record)">作废</Button>
             <Button danger size="small" type="link" @click="confirmDeleteDraft(record)">删除</Button>
           </div>

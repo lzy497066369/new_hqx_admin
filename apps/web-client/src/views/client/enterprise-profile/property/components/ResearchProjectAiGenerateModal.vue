@@ -3,16 +3,18 @@ import type { ClientEnterprisePropertyApi } from '#/api/client';
 
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 
-import { Button, Input, message, Modal, Tag } from 'antdv-next';
+import { Button, Input, InputNumber, message, Modal, Tag } from 'antdv-next';
 
 import {
   approveClientResearchGenerationDraftsApi,
   createClientResearchAutoMatchTaskApi,
   createClientResearchGenerationTaskApi,
   deleteClientResearchGenerationDraftApi,
+  deleteClientResearchGenerationDraftsApi,
   getClientResearchGenerationDraftsApi,
   getClientResearchGenerationSourcesApi,
   getClientResearchGenerationTaskApi,
+  previewClientResearchAutoMatchApi,
   rejectClientResearchGenerationDraftsApi,
   updateClientResearchGenerationDraftApi,
 } from '#/api/client';
@@ -29,17 +31,22 @@ type Draft =
   ClientEnterprisePropertyApi.AiDraft<ClientEnterprisePropertyApi.ResearchGenerationDraftPayload>;
 type AiTask =
   ClientEnterprisePropertyApi.AiTask<ClientEnterprisePropertyApi.ResearchGenerationDraftPayload>;
+type AutoMatchPreview = ClientEnterprisePropertyApi.ResearchAutoMatchPreview;
 
 const currentYear = new Date().getFullYear();
 const sources = ref<Source[]>([]);
 const drafts = ref<Draft[]>([]);
 const currentTask = ref<AiTask | null>(null);
+const autoMatchPreview = ref<AutoMatchPreview | null>(null);
 const selectedSourceIds = ref<string[]>([]);
 const selectedDraftIds = ref<string[]>([]);
 const loading = shallowRef(false);
 const autoMatching = shallowRef(false);
+const previewingAutoMatch = shallowRef(false);
 const generating = shallowRef(false);
 const approving = shallowRef(false);
+const deleting = shallowRef(false);
+const autoMatchTargetCount = shallowRef(6);
 const rejecting = shallowRef(false);
 const pollingTask = shallowRef(false);
 const taskPollingTimer = shallowRef<null | number>(null);
@@ -200,10 +207,46 @@ async function generateDraft() {
 }
 
 async function autoMatchDrafts() {
+  if (selectedSourceIds.value.length === 0) {
+    message.warning('请选择用于自动匹配的知识产权');
+    return;
+  }
+
+  previewingAutoMatch.value = true;
+  try {
+    autoMatchPreview.value = await previewClientResearchAutoMatchApi({
+      ipIds: selectedSourceIds.value,
+      targetCount: autoMatchTargetCount.value,
+    });
+    if (autoMatchPreview.value.candidateCount === 0) {
+      message.warning('当前选择的知识产权无法生成新的 RD 草稿，请查看跳过原因');
+    }
+  } finally {
+    previewingAutoMatch.value = false;
+  }
+}
+
+async function confirmAutoMatchDrafts() {
+  if (!autoMatchPreview.value || autoMatchPreview.value.candidateCount === 0) {
+    return;
+  }
+
+  if (selectedSourceIds.value.length === 0) {
+    message.warning('请选择用于自动匹配的知识产权');
+    return;
+  }
+
   autoMatching.value = true;
   try {
-    const result = await createClientResearchAutoMatchTaskApi();
+    const result = await createClientResearchAutoMatchTaskApi({
+      ipIds: selectedSourceIds.value,
+      targetCount: autoMatchTargetCount.value,
+    });
+    autoMatchPreview.value = null;
     message.success('已创建研发立项报告自动匹配任务，正在后台生成草稿');
+    if (result.warning) {
+      message.warning(result.warning);
+    }
     await trackGenerationTask(result.taskId);
   } finally {
     autoMatching.value = false;
@@ -320,6 +363,39 @@ function deleteDraft(draft: Draft) {
       message.success('研发立项报告草稿已删除');
     },
     title: '删除研发立项报告草稿',
+  });
+}
+
+function deleteSelectedDrafts() {
+  if (selectedReviewDrafts.value.length === 0) {
+    message.warning('请选择要删除的研发立项报告草稿');
+    return;
+  }
+
+  Modal.confirm({
+    content: `将删除选中的 ${selectedReviewDrafts.value.length} 条研发立项报告草稿，删除后不可恢复。`,
+    okText: '确认删除',
+    okType: 'danger',
+    title: '批量删除研发立项报告草稿',
+    onOk: async () => {
+      deleting.value = true;
+      try {
+        const result = await deleteClientResearchGenerationDraftsApi(
+          selectedReviewDrafts.value.map((draft) => draft.id),
+        );
+        if (result.success.length > 0) {
+          message.success(`已删除 ${result.success.length} 条研发立项报告草稿`);
+        }
+        if (result.failed.length > 0) {
+          message.warning(
+            `${result.failed.length} 条删除失败：${formatFailedReasons(result.failed)}`,
+          );
+        }
+        await loadAll();
+      } finally {
+        deleting.value = false;
+      }
+    },
   });
 }
 
@@ -480,9 +556,19 @@ function getTaskStatusText(status: string) {
             </p>
           </div>
           <div class="rd-generate__actions">
+            <span>目标总数</span>
+            <InputNumber v-model:value="autoMatchTargetCount" :max="10" :min="6" :precision="0" />
             <Button :loading="loading" @click="loadAll">刷新</Button>
-            <Button type="primary" :loading="autoMatching" @click="autoMatchDrafts">
-              自动匹配
+            <Button
+              v-if="reviewDrafts.length"
+              danger
+              :loading="deleting"
+              @click="deleteSelectedDrafts"
+            >
+              删除已选草稿
+            </Button>
+            <Button :loading="previewingAutoMatch" type="primary" @click="autoMatchDrafts">
+              预览自动匹配
             </Button>
           </div>
         </div>
@@ -531,6 +617,58 @@ function getTaskStatusText(status: string) {
           </span>
           <span v-else>默认仅选中尚未关联 RD 的知识产权。</span>
         </div>
+
+        <section v-if="autoMatchPreview" class="rd-generate__preview">
+          <div class="rd-generate__preview-header">
+            <div>
+              <strong>RD 自动匹配预览</strong>
+              <span>
+                可生成 {{ autoMatchPreview.candidateCount }} 条，规划目标
+                {{ autoMatchPreview.targetCount }} 条；当前可用 IP
+                {{ autoMatchPreview.availableIpCount }} 个。
+              </span>
+            </div>
+            <div class="rd-generate__actions">
+              <Button @click="autoMatchPreview = null">取消</Button>
+              <Button
+                :disabled="autoMatchPreview.candidateCount === 0"
+                :loading="autoMatching"
+                type="primary"
+                @click="confirmAutoMatchDrafts"
+              >
+                确认生成 {{ autoMatchPreview.candidateCount }} 条草稿
+              </Button>
+            </div>
+          </div>
+          <p v-if="autoMatchPreview.candidateCount < autoMatchPreview.targetCount" class="rd-generate__preview-gap">
+            当前知识产权只能支撑 {{ autoMatchPreview.candidateCount }} 条可信 RD，补充更多未关联 RD 的知识产权后可继续完善。
+          </p>
+          <div v-if="autoMatchPreview.items.length" class="rd-generate__preview-table-wrap">
+            <table class="rd-generate__preview-table">
+              <thead>
+                <tr>
+                  <th>年度</th>
+                  <th>分类</th>
+                  <th>技术领域</th>
+                  <th>关联知识产权</th>
+                  <th>关联成果</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in autoMatchPreview.items" :key="`${item.plannedYear}-${item.ipIds.join('-')}-${index}`">
+                  <td>{{ item.plannedYear }}</td>
+                  <td>{{ item.category }}</td>
+                  <td>{{ item.technicalField }}</td>
+                  <td>{{ item.ipNames.join('、') }}</td>
+                  <td>{{ item.transformationIds.length ? `${item.transformationIds.length} 条` : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul v-if="autoMatchPreview.blockedReasons.length" class="rd-generate__preview-reasons">
+            <li v-for="reason in autoMatchPreview.blockedReasons" :key="reason">{{ reason }}</li>
+          </ul>
+        </section>
 
         <div v-if="currentTask" class="rd-generate__task-status">
           <div>
@@ -623,6 +761,9 @@ function getTaskStatusText(status: string) {
             <Button danger :loading="rejecting" @click="rejectSelectedDrafts">
               标记不入库
             </Button>
+            <Button danger :loading="deleting" @click="deleteSelectedDrafts">
+              批量删除草稿
+            </Button>
             <Button type="primary" :loading="approving" @click="approveSelectedDrafts">
               批量审核通过并添加到系统
             </Button>
@@ -648,9 +789,19 @@ function getTaskStatusText(status: string) {
               />
               <span>{{ draft.draftPayload.ky_project_name || '未命名研发立项报告' }}</span>
             </label>
-            <Tag :color="getDraftStatusColor(draft.status)">
-              {{ getDraftStatusText(draft.status) }}
-            </Tag>
+            <div class="rd-generate__draft-title-actions">
+              <Tag :color="getDraftStatusColor(draft.status)">
+                {{ getDraftStatusText(draft.status) }}
+              </Tag>
+              <Button
+                danger
+                size="small"
+                :disabled="draft.status === 'approved'"
+                @click="deleteDraft(draft)"
+              >
+                删除草稿
+              </Button>
+            </div>
           </div>
 
           <div
@@ -775,14 +926,6 @@ function getTaskStatusText(status: string) {
             >
               保存草稿
             </Button>
-            <Button
-              danger
-              size="small"
-              :disabled="draft.status === 'approved'"
-              @click="deleteDraft(draft)"
-            >
-              删除草稿
-            </Button>
           </div>
         </article>
       </section>
@@ -808,6 +951,7 @@ function getTaskStatusText(status: string) {
 
 .rd-generate__header,
 .rd-generate__draft-title,
+.rd-generate__draft-title-actions,
 .rd-generate__actions,
 .rd-generate__select-all {
   display: flex;
@@ -822,13 +966,80 @@ function getTaskStatusText(status: string) {
 }
 
 .rd-generate__date-alert,
-.rd-generate__duplicate {
+.rd-generate__duplicate,
+.rd-generate__preview {
   padding: 10px 12px;
   font-size: 13px;
   color: hsl(36 80% 32%);
   background: hsl(42 100% 92%);
   border: 1px solid hsl(38 92% 72%);
   border-radius: 10px;
+}
+
+.rd-generate__preview {
+  display: grid;
+  gap: 12px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / 5%);
+  border-color: hsl(var(--primary) / 20%);
+}
+
+.rd-generate__preview-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rd-generate__preview-header > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.rd-generate__preview-header span,
+.rd-generate__preview-gap,
+.rd-generate__preview-reasons {
+  margin: 0;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+}
+
+.rd-generate__preview-gap {
+  padding: 8px 10px;
+  color: hsl(36 80% 32%);
+  background: hsl(42 100% 92%);
+  border: 1px solid hsl(38 92% 72%);
+  border-radius: 6px;
+}
+
+.rd-generate__preview-table-wrap {
+  overflow-x: auto;
+}
+
+.rd-generate__preview-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+
+.rd-generate__preview-table th,
+.rd-generate__preview-table td {
+  padding: 9px 10px;
+  font-size: 13px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.rd-generate__preview-table th {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 34%);
+}
+
+.rd-generate__preview-reasons {
+  padding-left: 18px;
 }
 
 .rd-generate__warnings {
@@ -962,6 +1173,7 @@ function getTaskStatusText(status: string) {
 }
 
 .rd-generate__actions {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
@@ -991,7 +1203,8 @@ function getTaskStatusText(status: string) {
 
 @media (max-width: 700px) {
   .rd-generate__header,
-  .rd-generate__draft-title {
+  .rd-generate__draft-title,
+  .rd-generate__preview-header {
     align-items: flex-start;
     flex-direction: column;
   }

@@ -6,11 +6,15 @@ export interface EnterpriseOption {
 
 export interface EnterpriseTableColumn {
   customType?: 'file' | 'tag';
-  editorType?: 'multiSelect' | 'select';
+  editorType?: 'date' | 'multiSelect' | 'select' | 'textarea';
   field: string;
+  formGroup?: string;
+  formSpan?: 1 | 2;
   minWidth?: number;
   options?: EnterpriseOption[];
+  placeholder?: string;
   readonly?: boolean;
+  required?: boolean;
   title: string;
   width?: number;
 }

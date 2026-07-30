@@ -17,9 +17,10 @@ function formatDateRange(timeRule?: { endDate?: string; startDate?: string }) {
 }
 
 const executionMeta = {
-  completed: { color: 'green', label: '已完成' },
   in_progress: { color: 'blue', label: '进行中' },
+  overdue: { color: 'red', label: '已超期' },
   pending: { color: 'default', label: '待开始' },
+  unconfigured: { color: 'orange', label: '未配置时间' },
 } as const;
 
 const operatorLabelMap: Record<string, string> = {

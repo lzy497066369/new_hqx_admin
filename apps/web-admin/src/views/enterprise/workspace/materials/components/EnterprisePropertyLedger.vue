@@ -4,12 +4,20 @@ import type { EnterpriseEvidenceChain } from '#/api';
 import { shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import { RotateCw } from '@vben/icons';
+import { IconifyIcon, RotateCw } from '@vben/icons';
 import { Alert, Button, Empty, Spin, TabPane, Tabs } from 'antdv-next';
 
-import { getEnterpriseEvidenceChainApi } from '#/api';
+import {
+  clearEnterpriseWorkspacePropertyResearchDataApi,
+  getEnterpriseEvidenceChainApi,
+} from '#/api';
 import { useEnterpriseContextStore } from '#/store';
 
+import {
+  confirmAction,
+  showActionFailure,
+  showActionSuccess,
+} from '../../../../system/shared/action-feedback';
 import EnterpriseWorkspaceProductServices from '../../product-services/index.vue';
 import EnterpriseWorkspaceProperties from '../../properties/index.vue';
 import EnterpriseWorkspaceResearch from '../../research/index.vue';
@@ -27,6 +35,8 @@ const props = defineProps<Props>();
 const route = useRoute();
 const enterpriseContextStore = useEnterpriseContextStore();
 const activeKey = shallowRef<PropertyLedgerTab>('ip');
+const clearVersion = shallowRef(0);
+const clearing = shallowRef(false);
 const loadingEvidence = shallowRef(false);
 const evidenceChain = shallowRef<EnterpriseEvidenceChain>();
 const evidenceErrorMessage = shallowRef('');
@@ -74,6 +84,27 @@ async function loadEvidenceChain() {
   }
 }
 
+async function clearPropertyResearchData() {
+  try {
+    await confirmAction(
+      '将永久删除该企业的知识产权 IP、研发项目 RD、产品服务 PS、成果转化、识别/生成草稿及其来源材料，且不可恢复。确认继续吗？',
+      '一键清空研发与知识产权资料',
+    );
+    clearing.value = true;
+    const result = await clearEnterpriseWorkspacePropertyResearchDataApi(props.enterpriseId);
+    clearVersion.value += 1;
+    await loadEvidenceChain();
+    showActionSuccess(
+      `已清空 ${result.recordCount} 条资料、${result.draftCount} 条草稿和 ${result.materialCount} 条材料`,
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message === 'cancel') return;
+    showActionFailure(error);
+  } finally {
+    clearing.value = false;
+  }
+}
+
 watch(() => props.enterpriseId, () => void loadEvidenceChain(), { immediate: true });
 
 watch(
@@ -92,11 +123,16 @@ watch(activeKey, (tab) => void syncLedgerTab(tab));
 
 <template>
   <div class="enterprise-property-ledger">
+    <div class="enterprise-property-ledger__actions">
+      <Button danger :loading="clearing" @click="clearPropertyResearchData">
+        <IconifyIcon icon="lucide:trash-2" class="size-4" />一键清空 IP / RD / PS / 成果转化
+      </Button>
+    </div>
     <Tabs v-model:active-key="activeKey" class="enterprise-property-ledger__tabs">
-      <TabPane key="ip" tab="知识产权 IP"><EnterpriseWorkspaceProperties :key="`properties-${props.enterpriseId}`" /></TabPane>
-      <TabPane key="rd" tab="研发项目 RD"><EnterpriseWorkspaceResearch :key="`research-${props.enterpriseId}`" /></TabPane>
-      <TabPane key="ps" tab="产品服务 PS"><EnterpriseWorkspaceProductServices :key="`products-${props.enterpriseId}`" /></TabPane>
-      <TabPane key="transformation" tab="成果转化"><EnterpriseWorkspaceTransformations :key="`transformations-${props.enterpriseId}`" /></TabPane>
+      <TabPane key="ip" tab="知识产权 IP"><EnterpriseWorkspaceProperties :key="`properties-${props.enterpriseId}-${clearVersion}`" /></TabPane>
+      <TabPane key="transformation" tab="成果转化"><EnterpriseWorkspaceTransformations :key="`transformations-${props.enterpriseId}-${clearVersion}`" /></TabPane>
+      <TabPane key="rd" tab="研发项目 RD"><EnterpriseWorkspaceResearch :key="`research-${props.enterpriseId}-${clearVersion}`" /></TabPane>
+      <TabPane key="ps" tab="产品服务 PS"><EnterpriseWorkspaceProductServices :key="`products-${props.enterpriseId}-${clearVersion}`" /></TabPane>
       <TabPane key="evidence" tab="完整证据链">
         <Spin :spinning="loadingEvidence">
           <div class="enterprise-property-ledger__evidence-actions">
@@ -123,6 +159,7 @@ watch(activeKey, (tab) => void syncLedgerTab(tab));
 
 <style scoped>
 .enterprise-property-ledger { min-width: 0; }
+.enterprise-property-ledger__actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .enterprise-property-ledger__tabs :deep(.ant-tabs-nav) { margin-bottom: 16px; }
 .enterprise-property-ledger__evidence-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .enterprise-property-ledger__evidence-actions p { margin: 0; color: #6b7280; font-size: 13px; }

@@ -20,6 +20,30 @@ export const yesNoOptions: EnterpriseOption[] = [
   { color: 'default', label: '否', value: 0 },
 ];
 
+export const ipLevelOptions: EnterpriseOption[] = [
+  { label: 'I类', value: 'I类' },
+  { label: 'II类', value: 'II类' },
+];
+
+export const ipTechCategoryOptions: EnterpriseOption[] = [
+  { label: '电子信息', value: '电子信息' },
+  { label: '先进制造与自动化', value: '先进制造与自动化' },
+  { label: '新材料', value: '新材料' },
+  { label: '资源与环境', value: '资源与环境' },
+  { label: '生物与新医药', value: '生物与新医药' },
+  { label: '新能源与节能', value: '新能源与节能' },
+  { label: '高技术服务', value: '高技术服务' },
+  { label: '企业核心技术', value: '企业核心技术' },
+];
+
+export const obtainMethodOptions: EnterpriseOption[] = [
+  { label: '自主研发', value: '自主研发' },
+  { label: '受让', value: '受让' },
+  { label: '许可', value: '许可' },
+  { label: '共有', value: '共有' },
+  { label: '其他', value: '其他' },
+];
+
 export const projectStatusOptions: EnterpriseOption[] = [
   { color: 'processing', label: '立项中', value: 1 },
   { color: 'success', label: '已结题', value: 3 },
@@ -37,47 +61,70 @@ export const fundSourceOptions: EnterpriseOption[] = [
 
 export const intellectualPropertyColumns: EnterpriseTableColumn[] = [
   { field: 'ip_code', minWidth: 100, readonly: true, title: 'IP编号' },
-  { field: 'soft_work_name', minWidth: 180, title: '知识产权名称' },
+  {
+    field: 'soft_work_name',
+    formGroup: '基本信息',
+    formSpan: 2,
+    minWidth: 180,
+    placeholder: '例如：一种环保工程用垃圾处理装置',
+    required: true,
+    title: '知识产权名称',
+  },
   {
     customType: 'tag',
     field: 'soft_work_type',
+    formGroup: '基本信息',
     minWidth: 140,
     options: ipTypeOptions,
+    required: true,
     title: '类型',
   },
   {
     customType: 'tag',
     field: 'soft_work_status',
+    formGroup: '基本信息',
     minWidth: 120,
     options: ipStatusOptions,
+    required: true,
     title: '状态',
   },
-  { field: 'soft_work_num', minWidth: 180, title: '登记号/专利号' },
-  { field: 'apply_date', minWidth: 130, title: '申请日期' },
-  { field: 'authorize_date', minWidth: 130, title: '授权日期' },
-  { field: 'ip_level', minWidth: 100, title: 'I/II类' },
-  { field: 'right_holder', minWidth: 160, title: '权利人' },
-  { field: 'obtain_method', minWidth: 130, title: '获得方式' },
-  { field: 'inventor', minWidth: 140, title: '发明人/著作权人' },
+  {
+    field: 'soft_work_num',
+    formGroup: '基本信息',
+    minWidth: 180,
+    placeholder: '专利填 ZL 号，软著填登记号',
+    title: '登记号/专利号',
+  },
+  { editorType: 'date', field: 'apply_date', formGroup: '权属与状态', minWidth: 130, title: '申请/完成日期' },
+  { editorType: 'date', field: 'authorize_date', formGroup: '权属与状态', minWidth: 130, title: '授权/登记日期' },
+  { field: 'ip_level', formGroup: '权属与状态', minWidth: 100, options: ipLevelOptions, title: '知识产权类别' },
+  { field: 'right_holder', formGroup: '权属与状态', minWidth: 160, placeholder: '权利人或著作权人全称', title: '权利人/著作权人' },
+  { field: 'obtain_method', formGroup: '权属与状态', minWidth: 130, options: obtainMethodOptions, title: '获得方式' },
+  { field: 'inventor', formGroup: '权属与状态', minWidth: 140, placeholder: '多个姓名用顿号分隔', title: '发明人/设计人/开发者' },
   {
     customType: 'tag',
     field: 'is_core_ip',
+    formGroup: '权属与状态',
     minWidth: 110,
     options: yesNoOptions,
     title: '核心IP',
   },
-  { field: 'advanced_degree', minWidth: 180, title: '技术先进程度' },
-  { field: 'support_effect', minWidth: 180, title: '核心支持程度' },
-  { editorType: 'multiSelect', field: 'related_rd_ids', minWidth: 150, title: '关联RD' },
-  { editorType: 'multiSelect', field: 'related_ps_ids', minWidth: 150, title: '关联PS' },
-  { editorType: 'multiSelect', field: 'related_transformation_ids', minWidth: 160, title: '关联成果' },
+  { field: 'advanced_degree', formGroup: '申报关联', minWidth: 180, placeholder: '例如：国内领先', title: '技术先进程度' },
+  { field: 'ip_tech_category', formGroup: '申报关联', minWidth: 160, options: ipTechCategoryOptions, title: '技术类目' },
+  { editorType: 'textarea', field: 'support_effect', formGroup: '申报关联', formSpan: 2, minWidth: 180, placeholder: '说明其对 RD、PS 或成果转化的支撑作用', title: '核心支持作用' },
+  { editorType: 'multiSelect', field: 'related_rd_ids', formGroup: '申报关联', minWidth: 150, title: '关联RD' },
+  { editorType: 'multiSelect', field: 'related_ps_ids', formGroup: '申报关联', minWidth: 150, title: '关联PS' },
+  { editorType: 'multiSelect', field: 'related_transformation_ids', formGroup: '申报关联', minWidth: 160, title: '关联成果' },
   {
     customType: 'file',
     field: 'soft_work_file',
+    formGroup: '申报关联',
+    formSpan: 2,
     minWidth: 120,
-    title: '软著原件',
+    placeholder: '可通过“PDF 识别”上传，或填写已上传文件路径',
+    title: '证书/登记文件',
   },
-  { field: 'remark', minWidth: 180, title: '备注' },
+  { editorType: 'textarea', field: 'remark', formGroup: '申报关联', formSpan: 2, minWidth: 180, title: '备注' },
 ];
 
 export const researchProjectColumns: EnterpriseTableColumn[] = [

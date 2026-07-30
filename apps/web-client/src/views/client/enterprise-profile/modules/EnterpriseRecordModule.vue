@@ -10,6 +10,7 @@ import {
   Alert,
   Button,
   Card,
+  DatePicker,
   Empty,
   Input,
   InputSearch,
@@ -58,6 +59,19 @@ const filterColumns = computed(() => {
       (column) => column.options?.length && column.editorType !== 'multiSelect',
     ) ?? []
   );
+});
+
+const formGroups = computed(() => {
+  const columns = activeTab.value?.columns.filter((column) => !column.readonly) ?? [];
+  const groups = new Map<string, typeof columns>();
+  for (const column of columns) {
+    const group = column.formGroup ?? '基础信息';
+    groups.set(group, [...(groups.get(group) ?? []), column]);
+  }
+  return [...groups.entries()].map(([title, groupColumns]) => ({
+    columns: groupColumns,
+    title,
+  }));
 });
 
 const filteredRecords = computed(() => {
@@ -114,6 +128,10 @@ function getPlaceholder(field: string) {
   return '请输入';
 }
 
+function getFieldPlaceholder(field: string, placeholder?: string) {
+  return placeholder ?? getPlaceholder(field);
+}
+
 function resetFormState() {
   Object.keys(formState).forEach((key) => delete formState[key]);
 
@@ -147,6 +165,17 @@ function openEditModal(record: Record<string, unknown>) {
 function submitCreate() {
   const tab = activeTab.value;
   if (!tab) {
+    return;
+  }
+
+  const missingField = tab.columns.find(
+    (column) =>
+      !column.readonly &&
+      column.required &&
+      !String(formState[column.field] ?? '').trim(),
+  );
+  if (missingField) {
+    message.warning(`请填写${missingField.title}`);
     return;
   }
 
@@ -320,26 +349,49 @@ function confirmDelete(record: Record<string, unknown>) {
         width="720px"
         @ok="submitCreate"
       >
-        <div v-if="activeTab" class="enterprise-record-module__form">
-          <label
-            v-for="column in activeTab.columns.filter((item) => !item.readonly)"
-            :key="column.field"
-            class="enterprise-record-module__form-item"
+          <div v-if="activeTab" class="enterprise-record-module__form">
+          <section
+            v-for="group in formGroups"
+            :key="group.title"
+            class="enterprise-record-module__form-section"
           >
-            <span>{{ column.title }}</span>
-            <Select
-              v-if="column.options?.length"
-              v-model:value="formState[column.field]"
-              :mode="column.editorType === 'multiSelect' ? 'multiple' : undefined"
-              :options="column.options"
-              :placeholder="`请选择${column.title}`"
-            />
-            <Input
-              v-else
-              v-model:value="formState[column.field]"
-              :placeholder="getPlaceholder(column.field)"
-            />
-          </label>
+            <h3 class="enterprise-record-module__form-section-title">{{ group.title }}</h3>
+            <div class="enterprise-record-module__form-grid">
+              <label
+                v-for="column in group.columns"
+                :key="column.field"
+                class="enterprise-record-module__form-item"
+                :class="{ 'enterprise-record-module__form-item--wide': column.formSpan === 2 }"
+              >
+                <span>{{ column.title }}<i v-if="column.required">*</i></span>
+                <Select
+                  v-if="column.options?.length"
+                  v-model:value="formState[column.field]"
+                  :mode="column.editorType === 'multiSelect' ? 'multiple' : undefined"
+                  :options="column.options"
+                  :placeholder="`请选择${column.title}`"
+                />
+                <DatePicker
+                  v-else-if="column.editorType === 'date'"
+                  v-model:value="formState[column.field]"
+                  class="w-full"
+                  format="YYYY-MM-DD"
+                  value-format="YYYY-MM-DD"
+                />
+                <Input.TextArea
+                  v-else-if="column.editorType === 'textarea'"
+                  v-model:value="formState[column.field]"
+                  :auto-size="{ minRows: 2, maxRows: 4 }"
+                  :placeholder="getFieldPlaceholder(column.field, column.placeholder)"
+                />
+                <Input
+                  v-else
+                  v-model:value="formState[column.field]"
+                  :placeholder="getFieldPlaceholder(column.field, column.placeholder)"
+                />
+              </label>
+            </div>
+          </section>
         </div>
       </Modal>
     </div>
@@ -478,6 +530,30 @@ function confirmDelete(record: Record<string, unknown>) {
 
 .enterprise-record-module__form {
   display: grid;
+  gap: 16px;
+}
+
+.enterprise-record-module__form-section {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.enterprise-record-module__form-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.enterprise-record-module__form-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.enterprise-record-module__form-grid {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
@@ -490,9 +566,23 @@ function confirmDelete(record: Record<string, unknown>) {
   font-weight: 500;
 }
 
+.enterprise-record-module__form-item--wide {
+  grid-column: 1 / -1;
+}
+
+.enterprise-record-module__form-item i {
+  margin-left: 4px;
+  font-style: normal;
+  color: hsl(var(--destructive));
+}
+
 @media (max-width: 768px) {
-  .enterprise-record-module__form {
+  .enterprise-record-module__form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .enterprise-record-module__form-item--wide {
+    grid-column: auto;
   }
 }
 </style>

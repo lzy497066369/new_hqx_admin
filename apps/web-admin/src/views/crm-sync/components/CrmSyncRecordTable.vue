@@ -64,6 +64,7 @@ function projectLabel(record: CrmSyncRecord) {
     :loading="loading"
     :pagination="false"
     :row-key="(record: CrmSyncRecord) => record.id"
+    :scroll="{ x: mode === 'contract' ? 1395 : 1555 }"
     size="middle"
   >
     <template #bodyCell="{ column, record }">

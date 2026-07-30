@@ -280,6 +280,7 @@ function updateGaoxinScoreCapability(value: unknown) {
       :loading="loading"
       :pagination="false"
       row-key="id"
+      :scroll="{ x: 700 }"
       size="small"
     >
       <template #bodyCell="{ column, record }">

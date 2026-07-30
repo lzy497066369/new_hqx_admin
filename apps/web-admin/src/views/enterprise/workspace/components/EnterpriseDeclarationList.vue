@@ -54,6 +54,7 @@ function getStatusLabel(status: string) {
     :data-source="declarations"
     :pagination="false"
     :row-key="(record) => record.id"
+    :scroll="{ x: 860 }"
     size="small"
   >
     <template #bodyCell="{ column, record }">

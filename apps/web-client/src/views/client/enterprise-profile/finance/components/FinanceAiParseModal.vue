@@ -184,6 +184,16 @@ function getParseTagColor(status: string) {
   return 'error';
 }
 
+function getConfidenceTagColor(value: number) {
+  if (value >= 80) {
+    return 'success';
+  }
+  if (value >= 60) {
+    return 'warning';
+  }
+  return 'error';
+}
+
 function getParseStatusText(status: string) {
   const labels: Record<string, string> = {
     partial: '部分识别',
@@ -465,7 +475,7 @@ function getDraftUpdateSummary(draft: FinanceDraft) {
               <Tag :color="getParseTagColor(draft.draftPayload.parseStatus)">
                 {{ getParseStatusText(draft.draftPayload.parseStatus) }}
               </Tag>
-              <Tag :color="draft.draftPayload.confidence >= 80 ? 'success' : 'warning'">
+              <Tag :color="getConfidenceTagColor(draft.draftPayload.confidence)">
                 置信度 {{ draft.draftPayload.confidence }}
               </Tag>
               <Tag>年度 {{ draft.draftPayload.year }}</Tag>

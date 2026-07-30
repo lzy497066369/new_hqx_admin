@@ -149,12 +149,12 @@ watch(() => enterpriseContextStore.currentEnterpriseId, () => void load(), { imm
         <Card title="成果转化">
           <template #extra>
             <div class="transformations__actions">
-              <Button @click="generationOpen = true"><IconifyIcon icon="lucide:sparkles" />生成草稿</Button>
+              <Button @click="generationOpen = true"><IconifyIcon class="size-4" icon="lucide:sparkles" />AI 生成成果转化草稿</Button>
               <EnterpriseMaterialTemplateActions :enterprise-id="enterpriseId()" template-id="transformation-info" @imported="load" />
               <Button type="primary" @click="openEditor()"><Plus class="size-4" />新增成果转化</Button>
             </div>
           </template>
-          <Table v-if="rows.length" :columns="columns" :data-source="rows" :pagination="false" :row-key="(item: EnterpriseWorkspaceTransformation) => item.id">
+          <Table v-if="rows.length" :columns="columns" :data-source="rows" :pagination="false" :row-key="(item: EnterpriseWorkspaceTransformation) => item.id" :scroll="{ x: 900 }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'actions'"><Button size="small" type="link" @click="openEditor(record)">编辑</Button><Button danger size="small" type="link" @click="remove(record)">删除</Button></template>
             </template>

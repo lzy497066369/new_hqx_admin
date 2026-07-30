@@ -59,7 +59,9 @@ const reviewDrafts = computed(() =>
   drafts.value.filter((draft) => draft.status !== 'approved' && draft.status !== 'rejected'),
 );
 const selectableReviewDrafts = computed(() =>
-  reviewDrafts.value.filter((draft) => !isStrongDuplicateDraft(draft)),
+  reviewDrafts.value.filter(
+    (draft) => !isStrongDuplicateDraft(draft) && isOwnerMatchedDraft(draft),
+  ),
 );
 const duplicateReviewDrafts = computed(() =>
   reviewDrafts.value.filter((draft) => isStrongDuplicateDraft(draft)),
@@ -119,7 +121,8 @@ async function loadDrafts() {
         (draft) =>
           draft.status !== 'approved' &&
           draft.status !== 'rejected' &&
-          !isStrongDuplicateDraft(draft),
+          !isStrongDuplicateDraft(draft) &&
+          isOwnerMatchedDraft(draft),
       )
       .map((draft) => draft.id);
   } finally {
@@ -211,6 +214,10 @@ function toggleAllReviewDrafts(checked: boolean) {
 
 function toggleDraft(id: string, checked: boolean) {
   const draft = drafts.value.find((item) => item.id === id);
+  if (draft && !isOwnerMatchedDraft(draft)) {
+    message.warning('仅本公司作为权利人的知识产权可以添加到系统');
+    return;
+  }
   if (draft && isStrongDuplicateDraft(draft)) {
     message.warning('该草稿存在重复风险，请先修改编号或确认正式记录后再勾选');
     return;
@@ -483,6 +490,10 @@ function isStrongDuplicateDraft(draft: IpDraft) {
   );
 }
 
+function isOwnerMatchedDraft(draft: IpDraft) {
+  return draft.draftPayload.right_holder_match_status === 'matched';
+}
+
 function isRunningTaskStatus(status: string) {
   return status === 'pending' || status === 'processing';
 }
@@ -684,7 +695,8 @@ function buildProtectedPdfHref(value: unknown) {
                   :disabled="
                     draft.status === 'approved' ||
                     draft.status === 'rejected' ||
-                    isStrongDuplicateDraft(draft)
+                    isStrongDuplicateDraft(draft) ||
+                    !isOwnerMatchedDraft(draft)
                   "
                   type="checkbox"
                   @change="handleToggleDraft(draft.id, $event)"

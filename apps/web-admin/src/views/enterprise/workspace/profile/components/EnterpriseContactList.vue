@@ -37,6 +37,7 @@ const columns = [
     :loading="saving"
     :pagination="false"
     :row-key="(record) => record.id"
+    :scroll="{ x: 814 }"
     size="small"
   >
     <template #bodyCell="{ column, record }">

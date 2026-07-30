@@ -34,6 +34,14 @@
   }
 }
 
+.ant-table-wrapper {
+  max-width: 100%;
+}
+
+.ant-table-content {
+  overflow-x: auto;
+}
+
 .ant-message-notice-content,
 .ant-notification-notice {
   &:is(.dark *) {

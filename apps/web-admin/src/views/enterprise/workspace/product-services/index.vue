@@ -5,6 +5,7 @@ import type {
 } from '#/api';
 import { reactive, shallowRef, watch } from 'vue';
 import { Page } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 import {
   Button,
   Card,
@@ -183,7 +184,9 @@ watch(
         <Card title="PS 产品服务"
           ><template #extra
             ><div class="product-services__actions">
-              <Button @click="generationOpen = true">生成草稿</Button
+              <Button @click="generationOpen = true"
+                ><IconifyIcon class="size-4" icon="lucide:sparkles" />AI
+                生成产品服务草稿</Button
               ><EnterpriseMaterialTemplateActions
                 :enterprise-id="enterpriseId()"
                 template-id="ps-info"
@@ -198,6 +201,7 @@ watch(
             :data-source="rows"
             :pagination="false"
             :row-key="(item: EnterpriseWorkspaceProductService) => item.id"
+            :scroll="{ x: 820 }"
             ><template #bodyCell="{ column, record }"
               ><template v-if="column.key === 'actions'"
                 ><Button size="small" type="link" @click="openEditor(record)"

@@ -198,9 +198,16 @@ watch(enterpriseId, (nextEnterpriseId) => {
             </div>
           </header>
 
+          <Alert
+            class="enterprise-material-ledger__ownership-alert"
+            :message="`当前企业：${selectedEnterprise.name}。文件识别到企业名称或统一社会信用代码时，将核验是否属于当前企业。`"
+            show-icon
+            type="info"
+          />
+
           <div class="enterprise-material-ledger__workspace">
             <main class="enterprise-material-ledger__module">
-              <EnterpriseMaterialCompanyOverview
+            <EnterpriseMaterialCompanyOverview
               v-if="activeDefinition.view === 'company'"
               :key="`company-${enterpriseId}`"
               :enterprise="selectedEnterprise"
@@ -320,6 +327,10 @@ watch(enterpriseId, (nextEnterpriseId) => {
 
 .enterprise-material-ledger__workspace {
   min-width: 0;
+}
+
+.enterprise-material-ledger__ownership-alert {
+  margin: 16px 20px 0;
 }
 
 .enterprise-material-ledger__module { min-width: 0; }

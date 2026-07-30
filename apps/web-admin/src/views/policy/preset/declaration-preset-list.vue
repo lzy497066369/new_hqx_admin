@@ -275,6 +275,7 @@ void Promise.all([refresh(), loadQualificationOptions()]);
         :data-source="rows"
         :loading="loading"
         row-key="id"
+        :scroll="{ x: 980 }"
       >
         <template #bodyCell="{ column, record }">
           <Tag v-if="column.dataIndex === 'status'" :color="record.status === 'published' ? 'green' : 'default'">

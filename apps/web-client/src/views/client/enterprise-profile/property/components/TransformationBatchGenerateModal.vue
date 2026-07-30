@@ -3,7 +3,7 @@ import type { ClientEnterprisePropertyApi } from '#/api/client';
 
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
-import { Button, Input, message, Modal, Tag } from 'antdv-next';
+import { Button, Input, InputNumber, message, Modal, Select, Tag } from 'antdv-next';
 
 import {
   approveClientTransformationGenerationDraftsApi,
@@ -42,6 +42,9 @@ const rejecting = shallowRef(false);
 const includeExisting = shallowRef(false);
 const batchMethod = shallowRef('自行实施');
 const batchYear = shallowRef(String(new Date().getFullYear()));
+const targetCount = shallowRef(5);
+const businessMode = shallowRef<'auto' | 'mixed' | 'product' | 'service'>('auto');
+const businessModeOptions = [{ label: '自动识别', value: 'auto' }, { label: '产品型', value: 'product' }, { label: '服务型', value: 'service' }, { label: '混合型', value: 'mixed' }];
 const pollingTask = shallowRef(false);
 const taskPollingTimer = shallowRef<null | number>(null);
 
@@ -173,8 +176,10 @@ async function generateDrafts() {
   generating.value = true;
   try {
     const result = await createClientTransformationGenerationTaskApi({
+      businessMode: businessMode.value,
       includeExisting: includeExisting.value,
       ipIds: selectedSourceIds.value,
+      targetCount: targetCount.value,
     });
     message.success(`已创建生成任务，预计生成 ${result.total} 条成果转化草稿`);
     await trackGenerationTask(result.taskId);
@@ -441,6 +446,8 @@ function getTaskStatusText(status: string) {
             <input v-model="includeExisting" type="checkbox" />
             包含已生成成果的知识产权
           </label>
+          <InputNumber v-model:value="targetCount" :max="30" :min="1" :precision="0" />
+          <Select v-model:value="businessMode" :options="businessModeOptions" style="width: 108px" />
         </div>
 
         <div v-if="existingSourceCount" class="transformation-generate__duplicate">

@@ -186,6 +186,7 @@ onMounted(loadDeclarations);
         :loading="loading"
         :pagination="false"
         row-key="id"
+        :scroll="{ x: 1180 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">

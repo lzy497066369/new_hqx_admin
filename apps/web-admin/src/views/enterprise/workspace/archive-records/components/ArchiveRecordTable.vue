@@ -15,6 +15,7 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
   deleteRecord: [record: Record<string, unknown>];
+  downloadAttachment: [record: Record<string, unknown>];
   editRecord: [record: Record<string, unknown>];
   previewAttachment: [record: Record<string, unknown>];
 }>();
@@ -73,7 +74,7 @@ function canPreview(record: Record<string, unknown>) {
             <span v-else class="archive-record-table__cell">{{ displayValue(record, field) }}</span>
           </td>
           <td class="archive-record-table__action">
-            <Button v-if="canPreview(record)" size="small" type="link" @click="emit('previewAttachment', record)">
+            <Button v-if="canPreview(record)" size="small" type="link" @click="emit('downloadAttachment', record)">
               下载
             </Button>
             <Button size="small" type="link" @click="emit('editRecord', record)">编辑</Button>

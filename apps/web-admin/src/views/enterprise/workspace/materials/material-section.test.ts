@@ -10,31 +10,30 @@ import {
 import { materialArchiveTabs } from './material-content-tabs';
 
 describe('material section configuration', () => {
-  it('keeps business material pages and import records in the ledger', () => {
+  it('keeps business material pages in the requested directory order', () => {
     expect(materialSectionKeys).toEqual([
       'company',
-      'materials',
       'basic',
-      'finance',
       'employee',
-      'intellectual_property',
+      'finance',
       'contract',
+      'intellectual_property',
       'document',
       'certificate',
       'photo',
       'account',
+      'materials',
     ]);
   });
 
   it('keeps the client directory labels in readable Chinese', () => {
     expect(materialSections.map((item) => item.title)).toEqual([
       '公司资料',
-      '导入记录',
       '企业基础档案',
-      '财税',
       '员工',
-      '研发与知识产权',
+      '财税',
       '合同和发票',
+      '研发与知识产权',
       '制度文件',
       '企业证书',
       '照片',
@@ -54,7 +53,6 @@ describe('material section configuration', () => {
     expect(getMaterialSectionConfig('account').view).toBe('accounts');
     expect(getMaterialSectionConfig('certificate').view).toBe('certificates');
     expect(getMaterialSectionConfig('photo').view).toBe('photos');
-    expect(getMaterialSectionConfig('materials').view).toBe('templates');
   });
 
   it('keeps both client contract tabs available in the ledger', () => {

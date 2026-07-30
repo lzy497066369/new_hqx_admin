@@ -97,7 +97,7 @@ onMounted(() => void load());
       <Button type="primary" @click="search">查询</Button>
       <Button @click="reset">重置</Button>
     </div>
-    <Table :columns="columns" :data-source="items" :loading="loading" :pagination="false" :row-key="(item: CrmIntegrationInboundRequest) => item.id">
+    <Table :columns="columns" :data-source="items" :loading="loading" :pagination="false" :row-key="(item: CrmIntegrationInboundRequest) => item.id" :scroll="{ x: 1030 }">
       <template #bodyCell="{ column, record }">
         <Tag v-if="column.key === 'processStatus'" :color="statusColor(record.processStatus)">{{ record.processStatus }}</Tag>
         <span v-else-if="column.key === 'failureReason'" class="crm-integration-request__reason">{{ record.failureReason || '-' }}</span>

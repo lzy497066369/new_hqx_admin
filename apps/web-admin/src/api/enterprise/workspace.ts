@@ -183,7 +183,7 @@ export interface EnterpriseDeclarationLedgerParams {
 export interface EnterpriseWorkspaceDeclarationFlowNode {
   code: string;
   description?: string;
-  executionStatus?: 'completed' | 'in_progress' | 'pending';
+  executionStatus?: 'in_progress' | 'overdue' | 'pending' | 'unconfigured';
   name: string;
   preconditions?: EnterpriseWorkspaceQualificationPresetResult[];
   qualificationStatus?: 'eligible' | 'ineligible';
@@ -404,29 +404,30 @@ export interface EnterpriseWorkspaceBasicProfileInput {
 }
 
 export interface EnterpriseWorkspaceFinancialRecord {
-  fz: null | string;
+  fz: null | number;
   fzl: null | string;
-  highTechIncome: null | string;
+  highTechIncome: null | number;
   id: string;
-  lrTotal: null | string;
-  mainBusinessIncome: null | string;
-  netAssets: null | string;
-  netProfit: null | string;
+  lrTotal: null | number;
+  mainBusinessIncome: null | number;
+  netAssets: null | number;
+  netProfit: null | number;
   q: null | number;
-  rdDepreciation: null | string;
-  rdDesignFee: null | string;
-  rdDirectInput: null | string;
-  rdEntrustedDevelopment: null | string;
-  rdEquipmentDebuggingFee: null | string;
-  rdExpense: null | string;
-  rdIntangibleAmortization: null | string;
-  rdOtherExpense: null | string;
-  rdPersonnelCost: null | string;
+  rdDepreciation: null | number;
+  rdDesignFee: null | number;
+  rdDirectInput: null | number;
+  rdEntrustedDevelopment: null | number;
+  rdEquipmentDebuggingFee: null | number;
+  rdExpense: null | number;
+  rdIntangibleAmortization: null | number;
+  rdOtherExpense: null | number;
+  rdPersonnelCost: null | number;
   remark: null | string;
-  totalRevenue: null | string;
-  xxsr: null | string;
+  status: number;
+  totalRevenue: null | number;
+  xxsr: null | number;
   year: null | string;
-  zxc: null | string;
+  zxc: null | number;
 }
 
 export interface EnterpriseWorkspaceTaxAudit {
@@ -434,16 +435,20 @@ export interface EnterpriseWorkspaceTaxAudit {
   filePath: null | string;
   id: string;
   remark: null | string;
+  status: number;
   taxCategory: null | string;
   year: null | string;
 }
 
 export interface EnterpriseWorkspaceFinanceAiDraftPayload {
   confidence: number;
+  documentType?: 'financial_statement' | 'other' | 'tax_audit';
   financial?: null | Record<string, unknown>;
   parseStatus: 'partial' | 'review_required' | 'success' | string;
   reviewWarnings: string[];
   sourceFileName: string;
+  sourceMaterialId?: null | string;
+  sourcePreviewUrl?: null | string;
   taxAudit?: null | Record<string, unknown>;
   year: string;
 }
@@ -456,7 +461,7 @@ export interface EnterpriseWorkspaceFinanceAiDraft {
 
 export type EnterpriseWorkspaceTaxAuditInput = Omit<
   EnterpriseWorkspaceTaxAudit,
-  'id' | 'year'
+  'id' | 'status' | 'year'
 > & { year: string };
 
 export interface EnterpriseWorkspaceEmployee {
@@ -574,6 +579,68 @@ export interface EnterpriseWorkspaceArchiveRecords {
   documents: EnterpriseWorkspaceDocument[];
   invoices: EnterpriseWorkspaceInvoice[];
 }
+export interface EnterpriseWorkspaceContractRecognitionDraftPayload {
+  confidence?: null | number;
+  end_date?: null | string;
+  ht_des?: null | string;
+  ht_money?: null | string;
+  ht_name?: null | string;
+  ht_num?: null | string;
+  ht_path?: null | string;
+  ht_status?: null | number;
+  kh_name?: null | string;
+  qd_date?: null | string;
+  recognition_note?: null | string;
+  review_warnings?: string[];
+  source_file_name?: null | string;
+  start_date?: null | string;
+}
+
+export interface EnterpriseWorkspaceContractRecognitionDraft {
+  draftPayload: EnterpriseWorkspaceContractRecognitionDraftPayload;
+  id: string;
+  sourceIds: string[];
+  status: 'approved' | 'rejected' | 'reviewing' | string;
+  taskId: null | string;
+}
+
+export interface EnterpriseWorkspaceContractRecognitionUploadResult {
+  drafts: EnterpriseWorkspaceContractRecognitionDraft[];
+  taskId: string;
+  total: number;
+}
+
+export interface EnterpriseWorkspaceInvoiceRecognitionDraftPayload {
+  confidence?: null | number;
+  contract_number?: null | string;
+  document_type?: null | string;
+  fp_date?: null | string;
+  fp_money?: null | string;
+  fp_num?: null | string;
+  fp_path?: null | string;
+  fp_status?: null | number;
+  ht_id?: null | string;
+  purchaser_name?: null | string;
+  recognition_note?: null | string;
+  remark?: null | string;
+  review_warnings?: string[];
+  source_file_name?: null | string;
+  zf_date?: null | string;
+}
+
+export interface EnterpriseWorkspaceInvoiceRecognitionDraft {
+  draftPayload: EnterpriseWorkspaceInvoiceRecognitionDraftPayload;
+  id: string;
+  sourceIds: string[];
+  status: 'approved' | 'rejected' | 'reviewing' | string;
+  taskId: null | string;
+}
+
+export interface EnterpriseWorkspaceInvoiceRecognitionUploadResult {
+  drafts: EnterpriseWorkspaceInvoiceRecognitionDraft[];
+  taskId: string;
+  total: number;
+}
 
 export interface EnterpriseWorkspaceGaoxinDocumentDraft {
   content: string;
@@ -664,6 +731,7 @@ export type EnterpriseWorkspaceAttachmentType =
   | 'contract'
   | 'document'
   | 'employee'
+  | 'intellectual_property'
   | 'invoice'
   | 'photo'
   | 'tax-audit';
@@ -800,9 +868,32 @@ export interface EnterpriseWorkspaceAiDraft {
   taskId: null | string;
 }
 
+export interface EnterpriseWorkspaceAiTask {
+  createTime: null | string;
+  errorMessage: null | string;
+  finishedAt: null | string;
+  id: string;
+  inputSnapshot: Record<string, unknown>;
+  scene: string;
+  status: string;
+  updateTime: null | string;
+}
+
 export interface EnterpriseWorkspaceEmployeeList {
   items: EnterpriseWorkspaceEmployee[];
+  page: number;
+  pageSize: number;
   stats: { activeCount: number; researchCount: number; total: number };
+  total: number;
+}
+
+export interface EnterpriseWorkspaceEmployeeListParams {
+  activeStatus?: 'active' | 'all' | 'inactive';
+  employeeType?: number;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+  researchStatus?: 'all' | 'no' | 'yes';
 }
 
 export type EnterpriseWorkspaceEmployeeInput = Omit<
@@ -836,6 +927,8 @@ export interface EnterpriseWorkspaceEmployeeImportPreviewRow {
     is_kjyf?: null | number;
     position?: null | string;
     yg_name?: null | string;
+    yg_nl?: null | number;
+    yg_sex?: null | number;
   };
   errors: EnterpriseWorkspaceEmployeeImportError[];
   importable: boolean;
@@ -848,6 +941,14 @@ export interface EnterpriseWorkspaceEmployeeImportPreviewRow {
 export interface EnterpriseWorkspaceEmployeeImportPreview {
   materialId: string;
   rows: EnterpriseWorkspaceEmployeeImportPreviewRow[];
+  source: {
+    companyName: null | string;
+    creditCode: null | string;
+    fileName: string;
+    fileType: 'excel' | 'pdf' | 'unknown';
+    queryPeriod: null | string;
+    recognitionMode: 'excel' | 'pdf_text' | 'unknown' | 'vision';
+  };
   summary: {
     createCount: number;
     errorCount: number;
@@ -873,7 +974,7 @@ export interface EnterpriseWorkspaceEmployeeImportResult {
 }
 
 export type EnterpriseWorkspaceFinancialRecordInput = Partial<
-  Omit<EnterpriseWorkspaceFinancialRecord, 'id'>
+  Omit<EnterpriseWorkspaceFinancialRecord, 'id' | 'status'>
 > & { year: string };
 
 async function getEnterpriseWorkspaceSummaryApi(enterpriseId: string) {
@@ -1043,21 +1144,187 @@ async function deleteEnterpriseWorkspaceContactApi(
   );
 }
 
-async function getEnterpriseWorkspaceFinancialRecordsApi(enterpriseId: string) {
+async function getEnterpriseWorkspaceFinancialRecordsApi(
+  enterpriseId: string,
+  includeDeleted = false,
+) {
   return requestClient.get<EnterpriseWorkspaceFinancialRecord[]>(
-    `/enterprise-workspace/enterprises/${enterpriseId}/finance/financial`,
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/financial${includeDeleted ? '?includeDeleted=true' : ''}`,
   );
 }
 
-async function getEnterpriseWorkspaceTaxAuditsApi(enterpriseId: string) {
+async function getEnterpriseWorkspaceTaxAuditsApi(
+  enterpriseId: string,
+  includeDeleted = false,
+) {
   return requestClient.get<EnterpriseWorkspaceTaxAudit[]>(
-    `/enterprise-workspace/enterprises/${enterpriseId}/finance/tax-audits`,
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/tax-audits${includeDeleted ? '?includeDeleted=true' : ''}`,
   );
 }
 
 async function getEnterpriseWorkspaceArchiveRecordsApi(enterpriseId: string) {
   return requestClient.get<EnterpriseWorkspaceArchiveRecords>(
     `/enterprise-workspace/enterprises/${enterpriseId}/archive-records`,
+  );
+}
+async function uploadEnterpriseWorkspaceContractRecognitionPdfsApi(
+  enterpriseId: string,
+  files: File[],
+) {
+  const data = new FormData();
+  files.forEach((file) => data.append('files', file));
+  return requestClient.post<EnterpriseWorkspaceContractRecognitionUploadResult>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/uploads`,
+    data,
+    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180_000 },
+  );
+}
+async function getEnterpriseWorkspaceContractRecognitionDraftsApi(enterpriseId: string) {
+  return requestClient.get<{
+    items: EnterpriseWorkspaceContractRecognitionDraft[];
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/drafts`,
+  );
+}
+async function approveEnterpriseWorkspaceContractRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string; recordId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/approve`,
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+async function updateEnterpriseWorkspaceContractRecognitionDraftApi(
+  enterpriseId: string,
+  draftId: string,
+  data: EnterpriseWorkspaceContractRecognitionDraftPayload,
+) {
+  return requestClient.put<EnterpriseWorkspaceContractRecognitionDraft>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/drafts/${draftId}`,
+    { data },
+  );
+}
+async function rejectEnterpriseWorkspaceContractRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/reject`,
+    { ids },
+  );
+}
+async function retryEnterpriseWorkspaceContractRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: EnterpriseWorkspaceContractRecognitionDraft[];
+    taskId: string;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/retry`,
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+async function deleteEnterpriseWorkspaceContractRecognitionDraftApi(
+  enterpriseId: string,
+  draftId: string,
+) {
+  return requestClient.delete<{ draftId: string; success: boolean }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/contracts/recognition/drafts/${draftId}`,
+  );
+}
+async function uploadEnterpriseWorkspaceInvoiceRecognitionPdfsApi(
+  enterpriseId: string,
+  files: File[],
+) {
+  const data = new FormData();
+  files.forEach((file) => data.append('files', file));
+  return requestClient.post<EnterpriseWorkspaceInvoiceRecognitionUploadResult>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/uploads`,
+    data,
+    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180_000 },
+  );
+}
+async function getEnterpriseWorkspaceInvoiceRecognitionDraftsApi(enterpriseId: string) {
+  return requestClient.get<{
+    items: EnterpriseWorkspaceInvoiceRecognitionDraft[];
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/drafts`,
+  );
+}
+async function approveEnterpriseWorkspaceInvoiceRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string; recordId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/approve`,
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+async function updateEnterpriseWorkspaceInvoiceRecognitionDraftApi(
+  enterpriseId: string,
+  draftId: string,
+  data: EnterpriseWorkspaceInvoiceRecognitionDraftPayload,
+) {
+  return requestClient.put<EnterpriseWorkspaceInvoiceRecognitionDraft>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/drafts/${draftId}`,
+    { data },
+  );
+}
+async function rejectEnterpriseWorkspaceInvoiceRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/reject`,
+    { ids },
+  );
+}
+async function retryEnterpriseWorkspaceInvoiceRecognitionDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: EnterpriseWorkspaceInvoiceRecognitionDraft[];
+    taskId: string;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/retry`,
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+async function deleteEnterpriseWorkspaceInvoiceRecognitionDraftApi(
+  enterpriseId: string,
+  draftId: string,
+) {
+  return requestClient.delete<{ draftId: string; success: boolean }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/archive-records/invoices/recognition/drafts/${draftId}`,
   );
 }
 async function getEnterpriseWorkspaceGaoxinDocumentPackageApi(enterpriseId: string) {
@@ -1114,9 +1381,13 @@ async function deleteEnterpriseWorkspaceCertificatesApi(
   );
 }
 
-async function getEnterpriseWorkspaceEmployeesApi(enterpriseId: string) {
+async function getEnterpriseWorkspaceEmployeesApi(
+  enterpriseId: string,
+  params: EnterpriseWorkspaceEmployeeListParams = {},
+) {
   return requestClient.get<EnterpriseWorkspaceEmployeeList>(
     `/enterprise-workspace/enterprises/${enterpriseId}/employees`,
+    { params },
   );
 }
 
@@ -1214,6 +1485,17 @@ async function deleteEnterpriseWorkspaceIntellectualPropertyApi(
   );
 }
 
+async function clearEnterpriseWorkspacePropertyResearchDataApi(enterpriseId: string) {
+  return requestClient.post<{
+    draftCount: number;
+    materialCount: number;
+    recordCount: number;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/properties/clear-all`,
+  );
+}
+
 async function uploadEnterpriseWorkspaceIpRecognitionPdfsApi(
   enterpriseId: string,
   files: File[],
@@ -1240,6 +1522,13 @@ async function getEnterpriseWorkspaceIpRecognitionDraftsApi(
   }>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/ip-recognition/drafts`,
   );
+}
+
+async function getEnterpriseWorkspaceAiTasksApi(enterpriseId: string) {
+  return requestClient.get<{
+    items: EnterpriseWorkspaceAiTask[];
+    total: number;
+  }>(`/enterprise-workspace/enterprises/${enterpriseId}/ai-tasks`);
 }
 
 async function approveEnterpriseWorkspaceIpRecognitionDraftsApi(
@@ -1341,9 +1630,9 @@ async function deleteEnterpriseWorkspaceResearchProjectApi(
 
 async function createEnterpriseWorkspaceResearchAutoMatchTaskApi(
   enterpriseId: string,
-  data: { ipIds?: string[] } = {},
+  data: { ipIds?: string[]; targetCount?: number } = {},
 ) {
-  return requestClient.post<{ taskId: string; total: number }>(
+  return requestClient.post<{ taskId: string; total: number; warning: null | string }>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/research/generation/auto-match/tasks`,
     data,
     { timeout: 180_000 },
@@ -1372,6 +1661,21 @@ async function approveEnterpriseWorkspaceResearchGenerationDraftsApi(
     { timeout: 180_000 },
   );
 }
+
+async function deleteEnterpriseWorkspaceResearchGenerationDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/properties/research/generation/drafts/batch-delete`,
+    { ids },
+  );
+}
+
 async function getEnterpriseWorkspaceProductServicesApi(enterpriseId: string) {
   return requestClient.get<EnterpriseWorkspaceProductService[]>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/product-services`,
@@ -1407,7 +1711,7 @@ async function deleteEnterpriseWorkspaceProductServiceApi(
 
 async function createEnterpriseWorkspaceProductServiceGenerationTaskApi(
   enterpriseId: string,
-  data: { includeExisting?: boolean; rdIds?: string[] } = {},
+  data: { businessMode?: 'auto' | 'mixed' | 'product' | 'service'; includeExisting?: boolean; rdIds?: string[]; targetCount?: number } = {},
 ) {
   return requestClient.post<{ taskId: string; total: number }>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/product-services/generation/tasks`,
@@ -1473,7 +1777,7 @@ async function deleteEnterpriseWorkspaceTransformationApi(
 
 async function createEnterpriseWorkspaceTransformationGenerationTaskApi(
   enterpriseId: string,
-  data: { includeExisting?: boolean; ipIds?: string[] } = {},
+  data: { businessMode?: 'auto' | 'mixed' | 'product' | 'service'; includeExisting?: boolean; ipIds?: string[]; targetCount?: number } = {},
 ) {
   return requestClient.post<{ taskId: string; total: number }>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/transformations/generation/tasks`,
@@ -1510,7 +1814,7 @@ async function downloadEnterpriseWorkspaceEmployeeTemplateApi(
 ) {
   return requestClient.get<Blob>(
     `/enterprise-workspace/enterprises/${enterpriseId}/employees/template`,
-    { responseType: 'blob' },
+    { responseReturn: 'body', responseType: 'blob' },
   );
 }
 
@@ -1519,7 +1823,7 @@ async function downloadEnterpriseWorkspaceEmployeeExportApi(
 ) {
   return requestClient.get<Blob>(
     `/enterprise-workspace/enterprises/${enterpriseId}/employees/export`,
-    { responseType: 'blob' },
+    { responseReturn: 'body', responseType: 'blob' },
   );
 }
 
@@ -1532,7 +1836,10 @@ async function previewEnterpriseWorkspaceEmployeeImportApi(
   return requestClient.post<EnterpriseWorkspaceEmployeeImportPreview>(
     `/enterprise-workspace/enterprises/${enterpriseId}/employees/import/preview`,
     data,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180_000,
+    },
   );
 }
 
@@ -1577,6 +1884,15 @@ async function deleteEnterpriseWorkspaceFinancialRecordApi(
   );
 }
 
+async function restoreEnterpriseWorkspaceFinancialRecordApi(
+  enterpriseId: string,
+  recordId: string,
+) {
+  return requestClient.post<EnterpriseWorkspaceFinancialRecord>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/financial/${recordId}/restore`,
+  );
+}
+
 async function createEnterpriseWorkspaceTaxAuditApi(
   enterpriseId: string,
   data: EnterpriseWorkspaceTaxAuditInput,
@@ -1604,6 +1920,15 @@ async function deleteEnterpriseWorkspaceTaxAuditApi(
 ) {
   return requestClient.delete<void>(
     `/enterprise-workspace/enterprises/${enterpriseId}/finance/tax-audits/${recordId}`,
+  );
+}
+
+async function restoreEnterpriseWorkspaceTaxAuditApi(
+  enterpriseId: string,
+  recordId: string,
+) {
+  return requestClient.post<EnterpriseWorkspaceTaxAudit>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/tax-audits/${recordId}/restore`,
   );
 }
 
@@ -1637,6 +1962,55 @@ async function approveEnterpriseWorkspaceFinanceAiParseDraftsApi(
     `/enterprise-workspace/enterprises/${enterpriseId}/finance/ai-parse/approve`,
     { ids },
     { timeout: 180_000 },
+  );
+}
+
+async function updateEnterpriseWorkspaceFinanceAiParseDraftApi(
+  enterpriseId: string,
+  draftId: string,
+  data: EnterpriseWorkspaceFinanceAiDraftPayload,
+) {
+  return requestClient.put<EnterpriseWorkspaceFinanceAiDraft>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/ai-parse/drafts/${draftId}`,
+    { data },
+  );
+}
+
+async function rejectEnterpriseWorkspaceFinanceAiParseDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: Array<{ draftId: string }>;
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/ai-parse/reject`,
+    { ids },
+  );
+}
+
+async function retryEnterpriseWorkspaceFinanceAiParseDraftsApi(
+  enterpriseId: string,
+  ids: string[],
+) {
+  return requestClient.post<{
+    failed: Array<{ draftId: string; reason: string }>;
+    success: EnterpriseWorkspaceFinanceAiDraft[];
+    total: number;
+  }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/ai-parse/retry`,
+    { ids },
+    { timeout: 180_000 },
+  );
+}
+
+async function deleteEnterpriseWorkspaceFinanceAiParseDraftApi(
+  enterpriseId: string,
+  draftId: string,
+) {
+  return requestClient.delete<{ draftId: string; success: boolean }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/finance/ai-parse/drafts/${draftId}`,
   );
 }
 
@@ -1685,7 +2059,7 @@ async function getEnterpriseWorkspaceMaterialTemplatesApi() {
 async function downloadEnterpriseWorkspaceMaterialTemplateApi(templateId: string) {
   return requestClient.get<Blob>(
     `/enterprise-workspace/material-templates/${templateId}/download`,
-    { responseType: 'blob' },
+    { responseReturn: 'body', responseType: 'blob' },
   );
 }
 
@@ -1710,7 +2084,7 @@ async function previewEnterpriseWorkspaceMaterialApi(
 ) {
   return requestClient.get<Blob>(
     `/enterprise-workspace/enterprises/${enterpriseId}/materials/${materialId}/preview`,
-    { responseType: 'blob' },
+    { responseReturn: 'body', responseType: 'blob' },
   );
 }
 
@@ -1722,7 +2096,17 @@ async function previewEnterpriseWorkspaceAttachmentApi(
 ) {
   return requestClient.get<Blob>(
     `/enterprise-workspace/enterprises/${enterpriseId}/attachments/${attachmentType}/${recordId}/preview?path=${encodeURIComponent(filePath)}`,
-    { responseType: 'blob' },
+    { responseReturn: 'body', responseType: 'blob' },
+  );
+}
+
+async function previewEnterpriseWorkspaceIntellectualPropertySourceApi(
+  enterpriseId: string,
+  propertyId: string,
+) {
+  return requestClient.get<Blob>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/properties/intellectual-properties/${propertyId}/source-file`,
+    { responseReturn: 'body', responseType: 'blob' },
   );
 }
 
@@ -1755,13 +2139,19 @@ export {
   createEnterpriseWorkspaceTransformationGenerationTaskApi,
   createEnterpriseWorkspaceFinancialRecordApi,
   createEnterpriseWorkspaceTaxAuditApi,
+  clearEnterpriseWorkspacePropertyResearchDataApi,
   approveEnterpriseWorkspaceFinanceAiParseDraftsApi,
+  approveEnterpriseWorkspaceContractRecognitionDraftsApi,
+  approveEnterpriseWorkspaceInvoiceRecognitionDraftsApi,
   approveEnterpriseWorkspaceIpRecognitionDraftsApi,
   approveEnterpriseWorkspaceResearchGenerationDraftsApi,
+  deleteEnterpriseWorkspaceResearchGenerationDraftsApi,
   approveEnterpriseWorkspaceProductServiceGenerationDraftsApi,
   approveEnterpriseWorkspaceTransformationGenerationDraftsApi,
   adoptEnterpriseWorkspaceGaoxinDocumentPackageApi,
   deleteEnterpriseWorkspaceContactApi,
+  deleteEnterpriseWorkspaceContractRecognitionDraftApi,
+  deleteEnterpriseWorkspaceInvoiceRecognitionDraftApi,
   deleteEnterpriseWorkspaceArchiveRecordApi,
   deleteEnterpriseWorkspaceCertificatesApi,
   deleteEnterpriseWorkspaceEmployeeApi,
@@ -1773,10 +2163,15 @@ export {
   downloadEnterpriseWorkspaceEmployeeTemplateApi,
   downloadEnterpriseWorkspaceEmployeeExportApi,
   deleteEnterpriseWorkspaceFinancialRecordApi,
+  deleteEnterpriseWorkspaceFinanceAiParseDraftApi,
   deleteEnterpriseWorkspaceTaxAuditApi,
+  restoreEnterpriseWorkspaceFinancialRecordApi,
+  restoreEnterpriseWorkspaceTaxAuditApi,
   deleteEnterpriseWorkspacePhotoApi,
   getEnterpriseWorkspaceContactsApi,
   getEnterpriseWorkspaceArchiveRecordsApi,
+  getEnterpriseWorkspaceContractRecognitionDraftsApi,
+  getEnterpriseWorkspaceInvoiceRecognitionDraftsApi,
   getEnterpriseWorkspaceGaoxinDocumentPackageApi,
   getEnterpriseEvidenceChainApi,
   getEnterpriseWorkspaceDeclarationDetailApi,
@@ -1791,11 +2186,13 @@ export {
   getEnterpriseWorkspaceMaterialErrorsApi,
   previewEnterpriseWorkspaceMaterialApi,
   previewEnterpriseWorkspaceAttachmentApi,
+  previewEnterpriseWorkspaceIntellectualPropertySourceApi,
   getEnterpriseWorkspaceMaterialTemplatesApi,
   downloadEnterpriseWorkspaceMaterialTemplateApi,
   getEnterpriseWorkspaceEmployeesApi,
   getEnterpriseWorkspaceIntellectualPropertiesApi,
   getEnterpriseWorkspaceIpRecognitionDraftsApi,
+  getEnterpriseWorkspaceAiTasksApi,
   getEnterpriseWorkspaceResearchProjectsApi,
   getEnterpriseWorkspaceResearchGenerationDraftsApi,
   getEnterpriseWorkspaceProductServicesApi,
@@ -1811,12 +2208,21 @@ export {
   previewEnterpriseWorkspaceEmployeeImportApi,
   reviewEnterpriseWorkspaceDeclarationApi,
   rejectEnterpriseWorkspaceIpRecognitionDraftsApi,
+  rejectEnterpriseWorkspaceContractRecognitionDraftsApi,
+  rejectEnterpriseWorkspaceInvoiceRecognitionDraftsApi,
+  rejectEnterpriseWorkspaceFinanceAiParseDraftsApi,
+  retryEnterpriseWorkspaceFinanceAiParseDraftsApi,
+  retryEnterpriseWorkspaceContractRecognitionDraftsApi,
+  retryEnterpriseWorkspaceInvoiceRecognitionDraftsApi,
   retryEnterpriseWorkspaceIpRecognitionDraftsApi,
   submitEnterpriseWorkspaceDeclarationApi,
   confirmEnterpriseWorkspaceEmployeeImportApi,
   updateEnterpriseWorkspaceContactApi,
   updateEnterpriseWorkspaceArchiveRecordApi,
+  updateEnterpriseWorkspaceContractRecognitionDraftApi,
+  updateEnterpriseWorkspaceInvoiceRecognitionDraftApi,
   updateEnterpriseWorkspaceEmployeeApi,
+  updateEnterpriseWorkspaceFinanceAiParseDraftApi,
   uploadEnterpriseWorkspaceEmployeeAttachmentApi,
   uploadEnterpriseWorkspaceArchiveAttachmentApi,
   updateEnterpriseWorkspaceIntellectualPropertyApi,
@@ -1829,6 +2235,8 @@ export {
   uploadEnterpriseWorkspaceMaterialApi,
   uploadEnterpriseWorkspaceFinanceAiParseFilesApi,
   uploadEnterpriseWorkspaceIpRecognitionPdfsApi,
+  uploadEnterpriseWorkspaceContractRecognitionPdfsApi,
+  uploadEnterpriseWorkspaceInvoiceRecognitionPdfsApi,
   updateEnterpriseWorkspaceFinancialRecordApi,
   updateEnterpriseWorkspaceTaxAuditApi,
   updateEnterpriseWorkspaceProfileApi,

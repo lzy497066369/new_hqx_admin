@@ -110,7 +110,7 @@ async function disableKey(id: string) {
 <template>
   <Card title="CRM 调用方与签名密钥">
     <template #extra><Button type="primary" @click="openClientModal">新增调用方</Button></template>
-    <Table :columns="clientColumns" :data-source="props.clients" :loading="props.loading" :pagination="false" :row-key="(item: CrmIntegrationClient) => item.id">
+    <Table :columns="clientColumns" :data-source="props.clients" :loading="props.loading" :pagination="false" :row-key="(item: CrmIntegrationClient) => item.id" :scroll="{ x: 1220 }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'allowedIpCidrs'">{{ record.allowedIpCidrs || '未限制' }}</template>
         <template v-else-if="column.key === 'keys'">

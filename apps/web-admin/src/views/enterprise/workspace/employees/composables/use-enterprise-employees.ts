@@ -3,9 +3,10 @@ import type {
   EnterpriseWorkspaceEmployeeInput,
   EnterpriseWorkspaceEmployeeImportPreview,
   EnterpriseWorkspaceEmployeeList,
+  EnterpriseWorkspaceEmployeeListParams,
 } from '#/api';
 
-import { shallowRef, watch } from 'vue';
+import { reactive, shallowRef, watch } from 'vue';
 import {
   createEnterpriseWorkspaceEmployeeApi,
   confirmEnterpriseWorkspaceEmployeeImportApi,
@@ -22,6 +23,7 @@ import { useEnterpriseContextStore } from '#/store';
 export function useEnterpriseEmployees() {
   const enterpriseContextStore = useEnterpriseContextStore();
   const data = shallowRef<EnterpriseWorkspaceEmployeeList>();
+  const deletingEmployeeId = shallowRef<string>();
   const editorOpen = shallowRef(false);
   const editingEmployee = shallowRef<EnterpriseWorkspaceEmployee>();
   const importPreview = shallowRef<EnterpriseWorkspaceEmployeeImportPreview>();
@@ -30,6 +32,15 @@ export function useEnterpriseEmployees() {
   const importing = shallowRef(false);
   const loading = shallowRef(false);
   const saving = shallowRef(false);
+  const filters = reactive<Required<EnterpriseWorkspaceEmployeeListParams>>({
+    activeStatus: 'all',
+    employeeType: 0,
+    keyword: '',
+    page: 1,
+    pageSize: 20,
+    researchStatus: 'all',
+  });
+  let loadRequestId = 0;
 
   function getEnterpriseId() {
     return enterpriseContextStore.currentEnterpriseId ?? '';
@@ -37,21 +48,55 @@ export function useEnterpriseEmployees() {
 
   async function load() {
     const enterpriseId = getEnterpriseId();
+    const requestId = ++loadRequestId;
     if (!enterpriseId) {
       data.value = undefined;
+      loading.value = false;
       return;
     }
     loading.value = true;
     try {
-      data.value = await getEnterpriseWorkspaceEmployeesApi(enterpriseId);
+      const result = await getEnterpriseWorkspaceEmployeesApi(enterpriseId, {
+        ...filters,
+        employeeType: filters.employeeType || undefined,
+        keyword: filters.keyword.trim() || undefined,
+      });
+      if (requestId === loadRequestId && enterpriseId === getEnterpriseId()) {
+        data.value = result;
+      }
     } finally {
-      loading.value = false;
+      if (requestId === loadRequestId) {
+        loading.value = false;
+      }
     }
   }
 
   function openEditor(employee?: EnterpriseWorkspaceEmployee) {
     editingEmployee.value = employee;
     editorOpen.value = true;
+  }
+
+  function applyFilters() {
+    filters.page = 1;
+    return load();
+  }
+
+  function resetFilters() {
+    Object.assign(filters, {
+      activeStatus: 'all',
+      employeeType: 0,
+      keyword: '',
+      page: 1,
+      pageSize: 20,
+      researchStatus: 'all',
+    });
+    return load();
+  }
+
+  function changePage(page: number, pageSize: number) {
+    filters.page = page;
+    filters.pageSize = pageSize;
+    return load();
   }
 
   async function saveEmployee(data: EnterpriseWorkspaceEmployeeInput) {
@@ -66,8 +111,10 @@ export function useEnterpriseEmployees() {
         );
       } else {
         await createEnterpriseWorkspaceEmployeeApi(enterpriseId, data);
+        filters.page = 1;
       }
       editorOpen.value = false;
+      editingEmployee.value = undefined;
       await load();
     } finally {
       saving.value = false;
@@ -75,37 +122,40 @@ export function useEnterpriseEmployees() {
   }
 
   async function removeEmployee(employeeId: string) {
-    saving.value = true;
+    deletingEmployeeId.value = employeeId;
     try {
       await deleteEnterpriseWorkspaceEmployeeApi(getEnterpriseId(), employeeId);
+      if (data.value?.items.length === 1 && filters.page > 1) {
+        filters.page -= 1;
+      }
       await load();
     } finally {
-      saving.value = false;
+      deletingEmployeeId.value = undefined;
     }
+  }
+
+  function downloadBlob(blob: Blob, fileName: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = url;
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function downloadImportTemplate() {
     const blob = await downloadEnterpriseWorkspaceEmployeeTemplateApi(
       getEnterpriseId(),
     );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = '员工花名册模板.xlsx';
-    link.href = url;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, '员工花名册模板.xlsx');
   }
 
   async function downloadEmployeeExport() {
     const blob = await downloadEnterpriseWorkspaceEmployeeExportApi(
       getEnterpriseId(),
     );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = '员工花名册.xlsx';
-    link.href = url;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, '员工花名册.xlsx');
   }
 
   function openImport() {
@@ -149,17 +199,28 @@ export function useEnterpriseEmployees() {
 
   watch(
     () => enterpriseContextStore.currentEnterpriseId,
-    () => void load(),
+    () => {
+      filters.page = 1;
+      editorOpen.value = false;
+      editingEmployee.value = undefined;
+      importPreviewOpen.value = false;
+      importUploadOpen.value = false;
+      void load();
+    },
     { immediate: true },
   );
 
   return {
     data,
+    applyFilters,
+    changePage,
     confirmImport,
+    deletingEmployeeId,
     downloadImportTemplate,
     downloadEmployeeExport,
     editingEmployee,
     editorOpen,
+    filters,
     importPreview,
     importPreviewOpen,
     importing,
@@ -169,6 +230,7 @@ export function useEnterpriseEmployees() {
     openEditor,
     openImport,
     previewImport,
+    resetFilters,
     removeEmployee,
     saveEmployee,
     saving,

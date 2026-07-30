@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import type {
-  EnterpriseWorkspaceArchiveRecords,
-} from '#/api';
+import type { EnterpriseWorkspaceArchiveRecords } from '#/api';
 
 import { computed, reactive, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -22,7 +20,9 @@ import { useEnterpriseContextStore } from '#/store';
 
 import ArchiveRecordEditor from './components/ArchiveRecordEditor.vue';
 import ArchiveRecordTable from './components/ArchiveRecordTable.vue';
+import ContractPdfRecognizeModal from './components/ContractPdfRecognizeModal.vue';
 import GaoxinDocumentPackageModal from './components/GaoxinDocumentPackageModal.vue';
+import InvoicePdfRecognizeModal from './components/InvoicePdfRecognizeModal.vue';
 import {
   archiveRecordConfigs,
   getArchiveLedgerTabs,
@@ -39,6 +39,8 @@ const props = defineProps<{
 const route = useRoute();
 const enterpriseContextStore = useEnterpriseContextStore();
 const activeKey = shallowRef<ArchiveRecordType>('contracts');
+const contractRecognitionOpen = shallowRef(false);
+const invoiceRecognitionOpen = shallowRef(false);
 const editorOpen = shallowRef(false);
 const gaoxinPackageOpen = shallowRef(false);
 const editingRecord = shallowRef<null | Record<string, unknown>>(null);
@@ -206,6 +208,32 @@ async function previewAttachment(record: Record<string, unknown>) {
   }
 }
 
+async function downloadAttachment(record: Record<string, unknown>) {
+  const attachment = activeConfig.value.attachment;
+  if (!attachment) return;
+  const filePath = String(record[attachment.field] ?? '').trim();
+  if (!filePath) return;
+  try {
+    const blob = await previewEnterpriseWorkspaceAttachmentApi(
+      enterpriseId.value,
+      attachment.type,
+      String(record.id),
+      filePath,
+    );
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filePath.split('/').pop() || '附件';
+    link.href = downloadUrl;
+    link.style.display = 'none';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+  } catch (error) {
+    showActionFailure(error);
+  }
+}
+
 </script>
 
 <template>
@@ -216,6 +244,8 @@ async function previewAttachment(record: Record<string, unknown>) {
           <template #extra>
             <div class="archive-records-page__header-actions">
               <Button v-if="activeKey === 'documents'" @click="gaoxinPackageOpen = true"><IconifyIcon icon="lucide:sparkles" class="size-4" />AI 生成制度文件包</Button>
+              <Button v-if="activeKey === 'contracts'" @click="contractRecognitionOpen = true"><IconifyIcon icon="lucide:sparkles" class="size-4" />AI 识别合同 PDF</Button>
+              <Button v-if="activeKey === 'invoices'" @click="invoiceRecognitionOpen = true"><IconifyIcon icon="lucide:receipt-text" class="size-4" />AI 识别发票 PDF</Button>
               <Button v-if="activeConfig.attachment" @click="openCreateEditor"><IconifyIcon icon="lucide:file-up" class="size-4" />上传{{ activeConfig.title }}文件</Button>
               <Button type="primary" @click="openCreateEditor"><Plus class="size-4" />新增{{ activeConfig.title }}</Button>
             </div>
@@ -249,6 +279,7 @@ async function previewAttachment(record: Record<string, unknown>) {
             :config="activeConfig"
             :records="filteredRows"
             @delete-record="removeRecord"
+            @download-attachment="downloadAttachment"
             @edit-record="openEditEditor"
             @preview-attachment="previewAttachment"
           />
@@ -263,6 +294,17 @@ async function previewAttachment(record: Record<string, unknown>) {
       :record="editingRecord"
       :saving="saving"
       @save="saveRecord"
+    />
+    <ContractPdfRecognizeModal
+      v-model:open="contractRecognitionOpen"
+      :enterprise-id="enterpriseId"
+      @approved="loadRecords"
+    />
+    <InvoicePdfRecognizeModal
+      v-model:open="invoiceRecognitionOpen"
+      :contracts="records?.contracts ?? []"
+      :enterprise-id="enterpriseId"
+      @approved="loadRecords"
     />
     <GaoxinDocumentPackageModal
       v-model:open="gaoxinPackageOpen"

@@ -93,7 +93,6 @@ async function recognizeFiles(files: File[]) {
     ['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) ||
     /\.(ofd|pdf|png|jpe?g)$/i.test(file.name),
   );
-
   if (availableFiles.length === 0) {
     message.warning('请上传 PDF、OFD、PNG 或 JPG 文件');
     return;
@@ -101,7 +100,6 @@ async function recognizeFiles(files: File[]) {
 
   recognizing.value = true;
   await new Promise((resolve) => window.setTimeout(resolve, 500));
-
   if (props.kind === 'contracts') {
     contractDrafts.value = [
       ...contractDrafts.value,
@@ -113,59 +111,12 @@ async function recognizeFiles(files: File[]) {
       ...availableFiles.map(createInvoiceDraft),
     ];
   }
-
   recognizing.value = false;
 }
 
 function createDraftId(file: File) {
   return `${file.name}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 }
-
-function createContractDraft(file: File, index: number): ContractDraft {
-  const baseName = file.name.replace(/\.[^.]+$/, '');
-  const customerName =
-    index % 2 === 0 ? '杭州智链科技有限公司' : '成都云策信息技术有限公司';
-  const amount = 80_000 + index * 16_000;
-  const signDate = resolveRecognizedDate(file.name);
-  const signDateSummary = signDate ? `签订日期为 ${signDate}` : '签订日期未识别';
-  return {
-    draftId: createDraftId(file),
-    end_date: '',
-    ht_des: `本合同合作对象为${customerName}，合同金额约 ${amount} 元，${signDateSummary}，合同周期未识别，主要用于项目服务/采购交付及相关验收开票事项。`,
-    ht_money: amount,
-    ht_name: baseName || '未命名合同',
-    ht_num: `HT-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}${index}`,
-    ht_path: file.name,
-    ht_status: 1,
-    kh_name: customerName,
-    qd_date: signDate,
-    start_date: '',
-  };
-}
-
-function resolveRecognizedDate(fileName: string) {
-  const normalizedName = fileName.replace(/\.[^.]+$/, '');
-  const dashedDate = normalizedName.match(
-    /(20\d{2})[-_.年](0?[1-9]|1[0-2])[-_.月](0?[1-9]|[12]\d|3[01])日?/u,
-  );
-  if (dashedDate?.[1] && dashedDate[2] && dashedDate[3]) {
-    return formatDateParts(dashedDate[1], dashedDate[2], dashedDate[3]);
-  }
-
-  const compactDate = normalizedName.match(
-    /(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/u,
-  );
-  if (compactDate?.[1] && compactDate[2] && compactDate[3]) {
-    return formatDateParts(compactDate[1], compactDate[2], compactDate[3]);
-  }
-
-  return '';
-}
-
-function formatDateParts(year: string, month: string, day: string) {
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-}
-
 
 function createInvoiceDraft(file: File, index: number): InvoiceDraft {
   const matchedContract =
@@ -506,3 +457,47 @@ function getContractName(contractId?: number | string) {
   }
 }
 </style>
+function createContractDraft(file: File, index: number): ContractDraft {
+  const baseName = file.name.replace(/\.[^.]+$/, '');
+  const customerName =
+    index % 2 === 0 ? '杭州智链科技有限公司' : '成都云策信息技术有限公司';
+  const amount = 80_000 + index * 16_000;
+  const signDate = resolveRecognizedDate(file.name);
+  const signDateSummary = signDate ? `签订日期为 ${signDate}` : '签订日期未识别';
+  return {
+    draftId: createDraftId(file),
+    end_date: '',
+    ht_des: `本合同合作对象为${customerName}，合同金额约 ${amount} 元，${signDateSummary}，合同周期未识别，主要用于项目服务/采购交付及相关验收开票事项。`,
+    ht_money: amount,
+    ht_name: baseName || '未命名合同',
+    ht_num: `HT-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}${index}`,
+    ht_path: file.name,
+    ht_status: 1,
+    kh_name: customerName,
+    qd_date: signDate,
+    start_date: '',
+  };
+}
+
+function resolveRecognizedDate(fileName: string) {
+  const normalizedName = fileName.replace(/\.[^.]+$/, '');
+  const dashedDate = normalizedName.match(
+    /(20\d{2})[-_.年](0?[1-9]|1[0-2])[-_.月](0?[1-9]|[12]\d|3[01])日?/u,
+  );
+  if (dashedDate?.[1] && dashedDate[2] && dashedDate[3]) {
+    return formatDateParts(dashedDate[1], dashedDate[2], dashedDate[3]);
+  }
+
+  const compactDate = normalizedName.match(
+    /(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/u,
+  );
+  if (compactDate?.[1] && compactDate[2] && compactDate[3]) {
+    return formatDateParts(compactDate[1], compactDate[2], compactDate[3]);
+  }
+
+  return '';
+}
+
+function formatDateParts(year: string, month: string, day: string) {
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}

@@ -122,7 +122,7 @@ watch(enterpriseId, () => void load(), { immediate: true });
               <Button v-else-if="candidate.existingDeclarationId" @click="openDetail(rows.find((item) => item.id === candidate.existingDeclarationId)!)">查看进行中申报</Button>
             </article>
           </div>
-          <Table v-if="rows.length" :columns="columns" :data-source="rows" :pagination="false" :row-key="(record: EnterpriseWorkspaceDeclaration) => record.id">
+          <Table v-if="rows.length" :columns="columns" :data-source="rows" :pagination="false" :row-key="(record: EnterpriseWorkspaceDeclaration) => record.id" :scroll="{ x: 920 }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'status'"><Tag :color="statusColor(record.status)">{{ record.status }}</Tag></template>
               <template v-else-if="column.key === 'actions'"><Button size="small" type="link" @click="openDetail(record)">查看准备度</Button><Button v-if="['draft', 'preparing', 'rejected'].includes(record.status)" size="small" type="link" @click="submit(record)">提交审核</Button><Button v-if="['reviewing', 'submitted'].includes(record.status)" size="small" type="link" @click="review(record, 'approve')">通过</Button><Button v-if="['reviewing', 'submitted'].includes(record.status)" danger size="small" type="link" @click="review(record, 'return')">退回</Button></template>

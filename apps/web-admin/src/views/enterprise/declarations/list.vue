@@ -2,17 +2,21 @@
 import type {
   EnterpriseDeclarationLedgerItem,
   EnterpriseProfileItem,
+  EnterpriseWorkspaceCandidateProject,
 } from '#/api';
 
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
+import { Plus } from '@vben/icons';
 import {
+  Alert,
   Button,
   Card,
   Empty,
   Input,
+  Modal,
   Pagination,
   Select,
   Spin,
@@ -21,11 +25,16 @@ import {
 } from 'antdv-next';
 
 import {
+  createEnterpriseWorkspaceDeclarationDraftApi,
   getEnterpriseDeclarationLedgerApi,
   getEnterpriseProfilesApi,
+  getEnterpriseWorkspaceCandidateProjectsApi,
 } from '#/api';
 import { useEnterpriseContextStore } from '#/store';
-import { showActionFailure } from '../../system/shared/action-feedback';
+import {
+  showActionFailure,
+  showActionSuccess,
+} from '../../system/shared/action-feedback';
 import {
   buildDeclarationListQuery,
   parseDeclarationListQuery,
@@ -39,6 +48,12 @@ const enterpriseContextStore = useEnterpriseContextStore();
 const enterprises = shallowRef<EnterpriseProfileItem[]>([]);
 const items = shallowRef<EnterpriseDeclarationLedgerItem[]>([]);
 const loading = shallowRef(false);
+const createDeclarationOpen = shallowRef(false);
+const createEnterpriseId = shallowRef<string>();
+const createProjectId = shallowRef<string>();
+const candidateLoading = shallowRef(false);
+const creatingDeclaration = shallowRef(false);
+const candidateProjects = shallowRef<EnterpriseWorkspaceCandidateProject[]>([]);
 const routeQuery = parseDeclarationListQuery(route.query);
 const query = shallowRef({
   deadlineWithinDays: routeQuery.deadlineWithinDays,
@@ -52,6 +67,21 @@ const pageSize = shallowRef(routeQuery.pageSize);
 const total = shallowRef(0);
 const enterpriseOptions = computed(() =>
   enterprises.value.map((item) => ({ label: item.name, value: item.id })),
+);
+const hasCandidateProjects = computed(() => candidateProjects.value.length > 0);
+const hasCreatableCandidateProjects = computed(() =>
+  candidateProjects.value.some((item) => item.canCreate),
+);
+const createProjectEmptyDescription = computed(() => {
+  if (!createEnterpriseId.value) return '选择企业后将自动加载可申报项目';
+  return '暂无已启用的申报项目';
+});
+const candidateOptions = computed(() =>
+  candidateProjects.value.map((item) => ({
+    disabled: !item.canCreate,
+    label: item.canCreate ? item.name : `${item.name}（${candidateProjectReason(item)}）`,
+    value: item.id,
+  })),
 );
 const statusOptions = [
   { label: '草稿', value: 'draft' },
@@ -93,6 +123,22 @@ function statusLabel(status: string) {
   return (
     ({ approved: '已通过', completed: '已完成', draft: '草稿', preparing: '准备中', rejected: '已退回', reviewing: '审核中', submitted: '已提交' } as Record<string, string>)[status] ?? status
   );
+}
+
+function candidateProjectReason(item: EnterpriseWorkspaceCandidateProject) {
+  if (item.canCreate) return '可创建';
+  if (item.existingDeclarationId) return '已有进行中申报';
+  if (item.qualificationMissing.length > 0) {
+    return `前置条件待补齐：${item.qualificationMissing.join('、')}`;
+  }
+  return '暂不可创建';
+}
+
+function candidateProjectColor(item: EnterpriseWorkspaceCandidateProject) {
+  if (item.canCreate) return 'green';
+  if (item.existingDeclarationId) return 'orange';
+  if (item.qualificationMissing.length > 0) return 'red';
+  return 'default';
 }
 
 function syncEnterpriseContext(enterpriseId?: string) {
@@ -197,6 +243,75 @@ async function openDetail(record: EnterpriseDeclarationLedgerItem) {
   });
 }
 
+async function openCreateDeclaration() {
+  createEnterpriseId.value = query.value.enterpriseId;
+  createProjectId.value = undefined;
+  candidateProjects.value = [];
+  createDeclarationOpen.value = true;
+  if (createEnterpriseId.value) {
+    await loadCreateCandidates(createEnterpriseId.value);
+  }
+}
+
+async function submitCreateDeclaration() {
+  const enterpriseId = createEnterpriseId.value;
+  if (!enterpriseId) {
+    showActionFailure(new Error('请选择企业'));
+    return;
+  }
+
+  const projectId = createProjectId.value;
+  if (!projectId) {
+    showActionFailure(new Error('请选择申报项目'));
+    return;
+  }
+
+  creatingDeclaration.value = true;
+  try {
+    await createEnterpriseWorkspaceDeclarationDraftApi(enterpriseId, projectId);
+    showActionSuccess('申报草稿已创建');
+    createDeclarationOpen.value = false;
+    syncEnterpriseContext(enterpriseId);
+    query.value = { ...query.value, enterpriseId };
+    page.value = 1;
+    await syncRouteQuery();
+    await load();
+  } catch (error) {
+    showActionFailure(error);
+  } finally {
+    creatingDeclaration.value = false;
+  }
+}
+
+async function changeCreateEnterprise(value: unknown) {
+  const enterpriseId = typeof value === 'string' ? value : undefined;
+  createEnterpriseId.value = enterpriseId;
+  createProjectId.value = undefined;
+  candidateProjects.value = [];
+  if (enterpriseId) {
+    await loadCreateCandidates(enterpriseId);
+  }
+}
+
+async function loadCreateCandidates(enterpriseId: string) {
+  candidateLoading.value = true;
+  try {
+    candidateProjects.value =
+      await getEnterpriseWorkspaceCandidateProjectsApi(enterpriseId);
+  } catch (error) {
+    showActionFailure(error);
+  } finally {
+    candidateLoading.value = false;
+  }
+}
+
+function closeCreateDeclaration() {
+  createDeclarationOpen.value = false;
+  createEnterpriseId.value = undefined;
+  createProjectId.value = undefined;
+  candidateProjects.value = [];
+}
+
 onMounted(async () => {
   try {
     enterprises.value = (
@@ -221,7 +336,80 @@ watch(
 
 <template>
   <Page auto-content-height>
-    <Card title="申报列表">
+    <Modal
+      v-model:open="createDeclarationOpen"
+      :confirm-loading="creatingDeclaration"
+      ok-text="创建草稿"
+      title="添加申报"
+      width="min(760px, calc(100vw - 32px))"
+      @cancel="closeCreateDeclaration"
+      @ok="submitCreateDeclaration"
+    >
+      <div class="declaration-create-modal">
+        <label>
+          <span>企业</span>
+          <Select
+            :value="createEnterpriseId"
+            class="w-full"
+            option-filter-prop="label"
+            :options="enterpriseOptions"
+            placeholder="请选择企业"
+            allow-clear
+            show-search
+            @update:value="changeCreateEnterprise"
+          />
+        </label>
+        <label>
+          <span>申报项目</span>
+          <Spin :spinning="candidateLoading">
+            <Select
+              v-model:value="createProjectId"
+              class="w-full"
+              :disabled="!createEnterpriseId"
+              option-filter-prop="label"
+              :options="candidateOptions"
+              placeholder="请选择申报项目"
+              show-search
+            />
+            <Empty
+              v-if="!candidateLoading && !hasCandidateProjects"
+              :image="Empty.PRESENTED_IMAGE_SIMPLE"
+              :description="createProjectEmptyDescription"
+            />
+            <Alert
+              v-else-if="hasCandidateProjects && !hasCreatableCandidateProjects"
+              class="declaration-create-modal__alert"
+              message="当前项目暂不可创建，可查看下方原因。"
+              show-icon
+              type="warning"
+            />
+            <div
+              v-if="hasCandidateProjects"
+              class="declaration-create-modal__candidates"
+            >
+              <div
+                v-for="project in candidateProjects"
+                :key="project.id"
+                class="declaration-create-modal__candidate"
+              >
+                <span>{{ project.name }}</span>
+                <Tag :color="candidateProjectColor(project)">
+                  {{ candidateProjectReason(project) }}
+                </Tag>
+              </div>
+            </div>
+          </Spin>
+        </label>
+      </div>
+    </Modal>
+    <Card>
+      <template #title>申报列表</template>
+      <template #extra>
+        <Button type="primary" @click="openCreateDeclaration">
+          <Plus class="size-4" />
+          添加申报
+        </Button>
+      </template>
       <div class="declaration-list__filters">
         <Select :value="query.enterpriseId" allow-clear :options="enterpriseOptions" placeholder="全部企业" @update:value="changeEnterprise" />
         <Select v-model:value="query.status" allow-clear :options="statusOptions" placeholder="全部状态" />
@@ -242,6 +430,7 @@ watch(
           :data-source="items"
           :pagination="false"
           :row-key="(item: EnterpriseDeclarationLedgerItem) => item.id"
+          :scroll="{ x: 1030 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'"><Tag :color="statusColor(record.status)">{{ statusLabel(record.status) }}</Tag></template>
@@ -258,6 +447,14 @@ watch(
 </template>
 
 <style scoped>
+.declaration-create-modal { display: grid; gap: 16px; }
+.declaration-create-modal__alert { margin-top: 12px; }
+.declaration-create-modal__candidate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+.declaration-create-modal__candidate > span { flex: 0 0 180px; }
+.declaration-create-modal__candidate :deep(.ant-tag) { flex: 1; margin-inline-end: 0; white-space: normal; }
+.declaration-create-modal__candidate:last-child { border-bottom: 0; }
+.declaration-create-modal__candidates { margin-top: 12px; padding: 4px 12px; border: 1px solid #eef2f7; border-radius: 6px; background: #fafafa; }
+.declaration-create-modal label { display: grid; gap: 8px; color: #4b5563; font-size: 13px; }
 .declaration-list__filters { display: grid; grid-template-columns: 260px repeat(3, 160px) minmax(240px, 1fr) auto auto; gap: 12px; margin-bottom: 16px; }
 .declaration-list__pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
 .declaration-list__scope { margin: -4px 0 12px; color: #64748b; font-size: 13px; }

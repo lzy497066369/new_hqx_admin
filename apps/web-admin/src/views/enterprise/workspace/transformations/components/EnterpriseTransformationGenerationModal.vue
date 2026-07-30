@@ -3,13 +3,14 @@ import type { EnterpriseWorkspaceAiDraft } from '#/api';
 
 import { computed, shallowRef, watch } from 'vue';
 
-import { Button, Checkbox, Empty, message, Modal, Table, Tag } from 'antdv-next';
+import { Button, Checkbox, Empty, InputNumber, message, Modal, Select, Table, Tag } from 'antdv-next';
 
 import {
   approveEnterpriseWorkspaceTransformationGenerationDraftsApi,
   createEnterpriseWorkspaceTransformationGenerationTaskApi,
   getEnterpriseWorkspaceTransformationGenerationDraftsApi,
 } from '#/api';
+import EnterpriseAiTaskStatusList from '../../components/EnterpriseAiTaskStatusList.vue';
 
 defineOptions({ name: 'EnterpriseTransformationGenerationModal' });
 
@@ -23,6 +24,9 @@ const loading = shallowRef(false);
 const generating = shallowRef(false);
 const approving = shallowRef(false);
 const includeExisting = shallowRef(false);
+const targetCount = shallowRef(5);
+const businessMode = shallowRef<'auto' | 'mixed' | 'product' | 'service'>('auto');
+const businessModeOptions = [{ label: '自动识别', value: 'auto' }, { label: '产品型', value: 'product' }, { label: '服务型', value: 'service' }, { label: '混合型', value: 'mixed' }];
 const reviewDrafts = computed(() => drafts.value.filter((item) => item.status === 'reviewing'));
 const columns = [
   { key: 'select', width: 48 },
@@ -61,7 +65,7 @@ async function loadDrafts() {
 async function generate() {
   generating.value = true;
   try {
-    const result = await createEnterpriseWorkspaceTransformationGenerationTaskApi(props.enterpriseId, { includeExisting: includeExisting.value });
+    const result = await createEnterpriseWorkspaceTransformationGenerationTaskApi(props.enterpriseId, { businessMode: businessMode.value, includeExisting: includeExisting.value, targetCount: targetCount.value });
     message.success(`已提交 ${result.total} 条成果转化草稿生成任务`);
     window.setTimeout(() => void loadDrafts(), 800);
   } finally { generating.value = false; }
@@ -90,12 +94,15 @@ function toggle(id: string, checked: boolean) {
       <div class="generation__toolbar">
         <div class="generation__hint">按当前企业尚未关联成果转化的知识产权生成草稿，审核后入库。</div>
         <div class="generation__actions">
+          <span>目标数量</span><InputNumber v-model:value="targetCount" :max="30" :min="1" :precision="0" />
+          <Select v-model:value="businessMode" :options="businessModeOptions" style="width: 108px" />
           <Checkbox v-model:checked="includeExisting">包含已关联 IP</Checkbox>
           <Button :loading="generating" @click="generate">生成草稿</Button>
           <Button :loading="loading" @click="loadDrafts">刷新</Button>
           <Button type="primary" :loading="approving" @click="approve">审核入库</Button>
         </div>
       </div>
+      <EnterpriseAiTaskStatusList :active="open" :enterprise-id="props.enterpriseId" :scenes="['transformation_generation']" @completed="loadDrafts" />
       <Table v-if="drafts.length" :columns="columns" :data-source="drafts" :loading="loading" :pagination="false" :row-key="(record: EnterpriseWorkspaceAiDraft) => record.id" :scroll="{ x: 1100, y: 460 }" size="small">
         <template #bodyCell="{ column, record }">
           <Checkbox v-if="column.key === 'select'" :checked="selectedIds.includes(record.id)" :disabled="record.status !== 'reviewing'" @update:checked="(checked) => toggle(record.id, checked)" />

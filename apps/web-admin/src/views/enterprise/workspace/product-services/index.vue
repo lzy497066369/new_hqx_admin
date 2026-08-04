@@ -109,15 +109,19 @@ async function load() {
       ]);
     rows.value = services;
     intellectualPropertyOptions.value = properties.items.map((item) => ({
-      label: item.softWorkName || item.ipCode || item.id,
+      label: [item.ipCode, item.softWorkName].filter(Boolean).join(' ') || item.id,
       value: item.id,
     }));
     researchProjectOptions.value = projects.map((item) => ({
-      label: item.kyProjectName || item.id,
+      label: [item.kyProjectNum, item.kyProjectName]
+        .filter(Boolean)
+        .join(' ') || item.id,
       value: item.id,
     }));
     transformationOptions.value = transformations.map((item) => ({
-      label: item.transformationName || item.id,
+      label: [item.transformationCode, item.transformationName]
+        .filter(Boolean)
+        .join(' ') || item.id,
       value: item.id,
     }));
     contractOptions.value = archives.contracts.map((item) => ({

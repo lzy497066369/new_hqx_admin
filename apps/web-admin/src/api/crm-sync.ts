@@ -3,6 +3,7 @@ import type { Recordable } from '@vben/types';
 import { requestClient } from '#/api/request';
 
 export type CrmSyncProcessStatus = 'failed' | 'processing' | 'received' | 'skipped' | 'success';
+export type CrmSyncEventType = 'cancelled' | 'created' | 'updated';
 
 export interface CrmSyncAttempt {
   attemptType: 'automatic' | 'retry';
@@ -22,6 +23,7 @@ export interface CrmContractSyncRecord {
   createdAt: Date | string;
   customerContractNo: null | string;
   duplicate?: boolean;
+  eventType: CrmSyncEventType;
   enterpriseId: null | string;
   enterpriseName: null | string;
   failureReason: null | string;
@@ -30,7 +32,10 @@ export interface CrmContractSyncRecord {
   processStatus: CrmSyncProcessStatus;
   retryCount: number;
   sequenceNo: null | string;
+  sourceRecordId: null | string;
   sourceRequestId: string;
+  sourceUpdatedAt: Date | null | string;
+  sourceVersion: null | string;
   updatedAt: Date | string;
   vendorName: null | string;
 }
@@ -43,6 +48,7 @@ export interface CrmExecutionOrderSyncRecord {
   createdAt: Date | string;
   declarationIds: Record<string, string>;
   duplicate?: boolean;
+  eventType: CrmSyncEventType;
   enterpriseId: null | string;
   enterpriseName: null | string;
   executionDepartment: null | string;
@@ -57,7 +63,10 @@ export interface CrmExecutionOrderSyncRecord {
   productManagerName: null | string;
   projectCodes: string[];
   retryCount: number;
+  sourceRecordId: null | string;
   sourceRequestId: string;
+  sourceUpdatedAt: Date | null | string;
+  sourceVersion: null | string;
   updatedAt: Date | string;
 }
 

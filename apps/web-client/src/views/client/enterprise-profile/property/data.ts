@@ -198,8 +198,7 @@ export const productServiceColumns: EnterpriseTableColumn[] = [
 ];
 
 export const transformationColumns: EnterpriseTableColumn[] = [
-  { field: 'transformation_code', minWidth: 130, readonly: true, title: '成果编号' },
-  { field: 'transformation_name', minWidth: 180, title: '成果名称' },
+  { field: 'transformation_name', minWidth: 220, title: '成果名称' },
   { field: 'transformation_year', minWidth: 120, title: '转化年度' },
   { field: 'transformation_method', minWidth: 150, title: '转化方式' },
   { field: 'transformation_income', minWidth: 140, title: '转化收入' },

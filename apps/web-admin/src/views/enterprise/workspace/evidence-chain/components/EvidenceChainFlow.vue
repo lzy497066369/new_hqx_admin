@@ -10,8 +10,8 @@ interface Props {
 const props = defineProps<Props>();
 
 const stages = [
-  { key: 'intellectual_property', title: 'IP 知识产权' },
   { key: 'research_project', title: 'RD 研发项目' },
+  { key: 'intellectual_property', title: 'IP 知识产权' },
   { key: 'product_service', title: 'PS 产品服务' },
   { key: 'transformation', title: '成果转化' },
 ] as const;
@@ -54,6 +54,7 @@ function getLinkSummary(node: EnterpriseEvidenceChain['nodes'][number]) {
           class="evidence-chain-flow__node"
           :title="node.name"
         >
+          <span class="evidence-chain-flow__node-code">{{ node.code }}</span>
           <span class="evidence-chain-flow__node-name">{{ node.name }}</span>
           <small>{{ getLinkSummary(node) }}</small>
         </span>
@@ -118,6 +119,11 @@ function getLinkSummary(node: EnterpriseEvidenceChain['nodes'][number]) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.evidence-chain-flow__node-code {
+  color: #1f2937;
+  font-weight: 600;
 }
 
 .evidence-chain-flow__node small {

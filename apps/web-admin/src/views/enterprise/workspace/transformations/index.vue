@@ -44,7 +44,6 @@ const form = reactive<EnterpriseWorkspaceTransformationInput>(createEmptyForm())
 
 const columns = [
   { dataIndex: 'transformationName', key: 'transformationName', title: '成果名称' },
-  { dataIndex: 'transformationYear', key: 'transformationYear', title: '年度', width: 100 },
   { dataIndex: 'transformationMethod', key: 'transformationMethod', title: '转化方式', width: 160 },
   { dataIndex: 'customerName', key: 'customerName', title: '客户', width: 180 },
   { key: 'actions', title: '操作', width: 130 },
@@ -65,12 +64,22 @@ function createEmptyForm(): EnterpriseWorkspaceTransformationInput {
     transformationIncome: null,
     transformationMethod: null,
     transformationName: '',
-    transformationYear: null,
   };
 }
 
 function enterpriseId() {
   return enterpriseContextStore.currentEnterpriseId ?? '';
+}
+
+function normalizeTransformationName(value: null | string | undefined) {
+  return String(value ?? '')
+    .replace(/^成果\d+\s*[-—_:：]\s*/u, '')
+    .trim();
+}
+
+function displayTransformationName(item: EnterpriseWorkspaceTransformation) {
+  const name = normalizeTransformationName(item.transformationName) || '-';
+  return item.transformationCode ? `${item.transformationCode}-${name}` : name;
 }
 
 async function load() {
@@ -89,9 +98,18 @@ async function load() {
       getEnterpriseWorkspaceArchiveRecordsApi(id),
     ]);
     rows.value = transformations;
-    intellectualPropertyOptions.value = properties.items.map((item) => ({ label: item.softWorkName || item.id, value: item.id }));
-    researchProjectOptions.value = projects.map((item) => ({ label: item.kyProjectName || item.id, value: item.id }));
-    productServiceOptions.value = services.map((item) => ({ label: item.psName || item.id, value: item.id }));
+    intellectualPropertyOptions.value = properties.items.map((item) => ({
+      label: [item.ipCode, item.softWorkName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
+    researchProjectOptions.value = projects.map((item) => ({
+      label: [item.kyProjectNum, item.kyProjectName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
+    productServiceOptions.value = services.map((item) => ({
+      label: [item.psCode, item.psName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
     contractOptions.value = archives.contracts.map((item) => ({ label: item.htName || item.htNum || item.id, value: item.id }));
     invoiceOptions.value = archives.invoices.map((item) => ({ label: item.fpNum || item.id, value: item.id }));
   } finally {
@@ -102,10 +120,12 @@ async function load() {
 function openEditor(item?: EnterpriseWorkspaceTransformation) {
   editing.value = item;
   Object.assign(form, createEmptyForm(), item ?? {});
+  form.transformationName = normalizeTransformationName(form.transformationName);
   editorOpen.value = true;
 }
 
 async function save() {
+  form.transformationName = normalizeTransformationName(form.transformationName);
   if (!form.transformationName.trim()) {
     showActionFailure(new Error('请填写成果名称'));
     return;
@@ -156,7 +176,7 @@ watch(() => enterpriseContextStore.currentEnterpriseId, () => void load(), { imm
           </template>
           <Table v-if="rows.length" :columns="columns" :data-source="rows" :pagination="false" :row-key="(item: EnterpriseWorkspaceTransformation) => item.id" :scroll="{ x: 900 }">
             <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'actions'"><Button size="small" type="link" @click="openEditor(record)">编辑</Button><Button danger size="small" type="link" @click="remove(record)">删除</Button></template>
+              <template v-if="column.key === 'transformationName'">{{ displayTransformationName(record) }}</template><template v-else-if="column.key === 'actions'"><Button size="small" type="link" @click="openEditor(record)">编辑</Button><Button danger size="small" type="link" @click="remove(record)">删除</Button></template>
             </template>
           </Table>
           <Empty v-else description="暂无成果转化" />
@@ -167,7 +187,6 @@ watch(() => enterpriseContextStore.currentEnterpriseId, () => void load(), { imm
       <Form :model="form" layout="vertical">
         <FormItem label="成果名称" required><Input v-model:value="form.transformationName" /></FormItem>
         <FormItem label="成果编号"><Input v-model:value="form.transformationCode" /></FormItem>
-        <FormItem label="转化年度"><Input v-model:value="form.transformationYear" /></FormItem>
         <FormItem label="转化方式"><Input v-model:value="form.transformationMethod" /></FormItem>
         <FormItem label="客户"><Input v-model:value="form.customerName" /></FormItem>
         <FormItem label="转化收入"><Input v-model:value="form.transformationIncome" /></FormItem>

@@ -39,9 +39,21 @@ function getCellValue(
   record: Record<string, unknown>,
   column: EnterpriseTableColumn,
 ) {
+  if (column.editorType === 'multiSelect' && column.field.endsWith('_ids')) {
+    const labelField = column.field.replace(/_ids$/u, '_labels');
+    if (record[labelField]) {
+      return record[labelField];
+    }
+  }
   if (column.field === 'soft_work_name' && record.ip_code) {
     const name = record.soft_work_name ?? record.soft_work_num ?? record.id ?? '';
     return `${record.ip_code}-${name}`;
+  }
+  if (column.field === 'transformation_name' && record.transformation_code) {
+    const name = String(record.transformation_name ?? '')
+      .replace(/^成果\d+\s*[-—_:：]\s*/u, '')
+      .trim() || '-';
+    return `${record.transformation_code}-${name}`;
   }
   return record[column.field];
 }

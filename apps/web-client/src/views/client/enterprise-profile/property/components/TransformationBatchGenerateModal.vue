@@ -477,6 +477,7 @@ function getTaskStatusText(status: string) {
           <table class="transformation-generate__source-table">
             <thead>
               <tr>
+                <th class="transformation-generate__sequence">序号</th>
                 <th class="transformation-generate__check">
                   <input
                     :checked="allSourceSelected"
@@ -494,11 +495,14 @@ function getTaskStatusText(status: string) {
             </thead>
             <tbody>
               <tr v-if="sources.length === 0">
-                <td colspan="7" class="transformation-generate__empty">
+                <td colspan="8" class="transformation-generate__empty">
                   暂无知识产权，请先在知识产权页添加或上传识别。
                 </td>
               </tr>
-              <tr v-for="source in sources" :key="source.id">
+              <tr v-for="(source, index) in sources" :key="source.id">
+                <td class="transformation-generate__sequence">
+                  {{ index + 1 }}
+                </td>
                 <td class="transformation-generate__check">
                   <input
                     :checked="selectedSourceIds.includes(source.id)"
@@ -514,7 +518,7 @@ function getTaskStatusText(status: string) {
                 </td>
                 <td>{{ source.name || '-' }}</td>
                 <td>{{ formatIpType(source.type) }}</td>
-                <td>{{ source.number || '-' }}</td>
+                <td>{{ source.ipCode || source.number || '-' }}</td>
                 <td>{{ source.rightHolder || '-' }}</td>
                 <td>{{ source.authorizeDate || '-' }}</td>
               </tr>
@@ -570,6 +574,7 @@ function getTaskStatusText(status: string) {
           <table class="transformation-generate__draft-table">
             <thead>
               <tr>
+                <th class="transformation-generate__sequence">序号</th>
                 <th class="transformation-generate__check">
                   <input
                     :checked="allReviewSelected"
@@ -591,11 +596,14 @@ function getTaskStatusText(status: string) {
             </thead>
             <tbody>
               <tr v-if="drafts.length === 0">
-                <td colspan="11" class="transformation-generate__empty">
+                <td colspan="12" class="transformation-generate__empty">
                   暂无成果转化草稿，请先选择知识产权生成。
                 </td>
               </tr>
-              <tr v-for="draft in drafts" :key="draft.id">
+              <tr v-for="(draft, index) in drafts" :key="draft.id">
+                <td class="transformation-generate__sequence">
+                  {{ index + 1 }}
+                </td>
                 <td class="transformation-generate__check">
                   <input
                     :checked="selectedDraftIds.includes(draft.id)"
@@ -610,7 +618,12 @@ function getTaskStatusText(status: string) {
                   </Tag>
                 </td>
                 <td>
-                  <strong>{{ draft.draftPayload.source_ip_name || '-' }}</strong>
+                  <strong>
+                    <span v-if="draft.draftPayload.source_ip_code">
+                      {{ draft.draftPayload.source_ip_code }} -
+                    </span>
+                    {{ draft.draftPayload.source_ip_name || '-' }}
+                  </strong>
                   <span>{{ draft.draftPayload.source_ip_num || '' }}</span>
                 </td>
                 <td>
@@ -880,5 +893,11 @@ function getTaskStatusText(status: string) {
   .transformation-generate__header {
     flex-direction: column;
   }
+}
+.transformation-generate__sequence {
+  width: 56px;
+  min-width: 56px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
 }
 </style>

@@ -599,7 +599,7 @@ function getTaskStatusText(status: string) {
                 <td>{{ source.number || '-' }}</td>
                 <td>{{ source.projectType || '待识别' }}</td>
                 <td>{{ source.initDate || '-' }} 至 {{ source.endDate || '-' }}</td>
-                <td>{{ source.relatedIpIds || '-' }}</td>
+                <td>{{ source.relatedIpLabels || '-' }}</td>
               </tr>
             </tbody>
           </table>
@@ -662,7 +662,7 @@ function getTaskStatusText(status: string) {
         </div>
 
         <div class="ps-generate__merge-hint">
-          需要调整分组时，可直接编辑“关联 RD”；需要拆分时先复制草稿再删减关联 RD；需要合并时多选草稿后合并，系统会去重汇总 RD、IP 和成果关联。
+          关联 RD、IP 和成果由生成依据自动带入并使用业务编号展示；需要调整链路时，请先在对应记录中完成关联后重新生成。需要合并时可多选草稿，系统会去重汇总关联关系。
         </div>
 
         <div v-if="drafts.length === 0" class="ps-generate__empty-card">
@@ -746,24 +746,21 @@ function getTaskStatusText(status: string) {
             </label>
             <label>
               关联 RD
-              <Input
-                v-model:value="draft.draftPayload.related_rd_ids"
-                :disabled="draft.status === 'approved'"
-              />
+              <div class="ps-generate__relation-label">
+                {{ draft.draftPayload.related_rd_labels || '-' }}
+              </div>
             </label>
             <label>
               关联 IP
-              <Input
-                v-model:value="draft.draftPayload.related_ip_ids"
-                :disabled="draft.status === 'approved'"
-              />
+              <div class="ps-generate__relation-label">
+                {{ draft.draftPayload.related_ip_labels || '-' }}
+              </div>
             </label>
             <label>
               关联成果
-              <Input
-                v-model:value="draft.draftPayload.related_transformation_ids"
-                :disabled="draft.status === 'approved'"
-              />
+              <div class="ps-generate__relation-label">
+                {{ draft.draftPayload.related_transformation_labels || '-' }}
+              </div>
             </label>
           </div>
 
@@ -1022,6 +1019,17 @@ function getTaskStatusText(status: string) {
   font-size: 13px;
   font-weight: 600;
   color: hsl(var(--muted-foreground));
+}
+
+.ps-generate__relation-label {
+  min-height: 32px;
+  padding: 6px 10px;
+  color: hsl(var(--foreground));
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  background: hsl(var(--muted) / 28%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
 }
 
 .ps-generate__draft-long {

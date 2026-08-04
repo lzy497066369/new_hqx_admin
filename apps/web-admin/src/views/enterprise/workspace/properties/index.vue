@@ -149,9 +149,18 @@ async function load() {
       getEnterpriseWorkspaceTransformationsApi(id),
     ]);
     data.value = properties;
-    researchProjectOptions.value = researchProjects.map((item) => ({ label: item.kyProjectName || item.id, value: item.id }));
-    productServiceOptions.value = productServices.map((item) => ({ label: item.psName || item.id, value: item.id }));
-    transformationOptions.value = transformations.map((item) => ({ label: item.transformationName || item.id, value: item.id }));
+    researchProjectOptions.value = researchProjects.map((item) => ({
+      label: [item.kyProjectNum, item.kyProjectName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
+    productServiceOptions.value = productServices.map((item) => ({
+      label: [item.psCode, item.psName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
+    transformationOptions.value = transformations.map((item) => ({
+      label: [item.transformationCode, item.transformationName].filter(Boolean).join(' ') || item.id,
+      value: item.id,
+    }));
   } finally {
     loading.value = false;
   }

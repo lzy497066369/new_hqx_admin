@@ -69,7 +69,7 @@ watch(enterpriseId, () => void load(), { immediate: true });
           </div>
         </section>
 
-        <Card title="IP - RD - PS - 成果转化链路">
+        <Card title="RD - IP - PS - 成果转化链路">
           <EvidenceChainFlow :nodes="evidenceChain.nodes" />
         </Card>
 

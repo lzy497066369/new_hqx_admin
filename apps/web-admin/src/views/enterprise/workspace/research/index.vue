@@ -123,15 +123,17 @@ async function load() {
       ]);
     rows.value = projects;
     ipOptions.value = properties.items.map((item) => ({
-      label: item.softWorkName || item.ipCode || item.id,
+      label: [item.ipCode, item.softWorkName].filter(Boolean).join(' ') || item.id,
       value: item.id,
     }));
     productServiceOptions.value = productServices.map((item) => ({
-      label: item.psName || item.id,
+      label: [item.psCode, item.psName].filter(Boolean).join(' ') || item.id,
       value: item.id,
     }));
     transformationOptions.value = transformations.map((item) => ({
-      label: item.transformationName || item.id,
+      label: [item.transformationCode, item.transformationName]
+        .filter(Boolean)
+        .join(' ') || item.id,
       value: item.id,
     }));
   } finally {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EnterpriseWorkspaceAiDraft } from '#/api';
+import type { EnterpriseWorkspaceAiDraft, EnterpriseWorkspaceAiTask } from '#/api';
 
 import { computed, shallowRef, watch } from 'vue';
 
@@ -8,6 +8,7 @@ import { Button, Checkbox, Empty, InputNumber, message, Modal, Select, Table, Ta
 import {
   approveEnterpriseWorkspaceTransformationGenerationDraftsApi,
   createEnterpriseWorkspaceTransformationGenerationTaskApi,
+  getEnterpriseWorkspaceAiTasksApi,
   getEnterpriseWorkspaceTransformationGenerationDraftsApi,
 } from '#/api';
 import EnterpriseAiTaskStatusList from '../../components/EnterpriseAiTaskStatusList.vue';
@@ -23,16 +24,22 @@ const selectedIds = shallowRef<string[]>([]);
 const loading = shallowRef(false);
 const generating = shallowRef(false);
 const approving = shallowRef(false);
-const includeExisting = shallowRef(false);
+const tasks = shallowRef<EnterpriseWorkspaceAiTask[]>([]);
 const targetCount = shallowRef(5);
 const businessMode = shallowRef<'auto' | 'mixed' | 'product' | 'service'>('auto');
 const businessModeOptions = [{ label: '自动识别', value: 'auto' }, { label: '产品型', value: 'product' }, { label: '服务型', value: 'service' }, { label: '混合型', value: 'mixed' }];
 const reviewDrafts = computed(() => drafts.value.filter((item) => item.status === 'reviewing'));
+const hasProcessingTask = computed(() =>
+  tasks.value.some(
+    (task) =>
+      task.scene === 'transformation_generation' &&
+      ['pending', 'processing'].includes(task.status),
+  ),
+);
 const columns = [
   { key: 'select', width: 48 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 96 },
   { key: 'name', title: '成果转化名称', width: 250 },
-  { key: 'year', title: '年度', width: 100 },
   { key: 'method', title: '转化方式', width: 150 },
   { key: 'ips', title: '关联 IP', width: 180 },
   { key: 'remark', title: '生成说明', width: 280 },
@@ -42,6 +49,15 @@ watch(() => [open.value, props.enterpriseId] as const, ([visible]) => { if (visi
 
 function payloadValue(draft: EnterpriseWorkspaceAiDraft, key: string) {
   return String(draft.draftPayload[key] ?? '-');
+}
+
+function relatedIpCodeLabels(draft: EnterpriseWorkspaceAiDraft) {
+  const labels = String(draft.draftPayload.related_ip_labels ?? '');
+  const codes = labels
+    .split(/[,，、]/u)
+    .map((label) => label.trim().match(/^IP\d+/iu)?.[0])
+    .filter((code): code is string => Boolean(code));
+  return codes.length > 0 ? codes.join('、') : '-';
 }
 
 function statusLabel(status: string) {
@@ -56,18 +72,26 @@ async function loadDrafts() {
   if (!props.enterpriseId) return;
   loading.value = true;
   try {
-    const result = await getEnterpriseWorkspaceTransformationGenerationDraftsApi(props.enterpriseId);
-    drafts.value = result.items;
-    selectedIds.value = result.items.filter((item) => item.status === 'reviewing').map((item) => item.id);
+    const [draftResult, taskResult] = await Promise.all([
+      getEnterpriseWorkspaceTransformationGenerationDraftsApi(props.enterpriseId),
+      getEnterpriseWorkspaceAiTasksApi(props.enterpriseId),
+    ]);
+    drafts.value = draftResult.items;
+    selectedIds.value = draftResult.items.filter((item) => item.status === 'reviewing').map((item) => item.id);
+    tasks.value = taskResult.items;
   } finally { loading.value = false; }
 }
 
 async function generate() {
+  if (hasProcessingTask.value) {
+    message.warning('成果转化生成任务处理中，请稍候');
+    return;
+  }
   generating.value = true;
   try {
-    const result = await createEnterpriseWorkspaceTransformationGenerationTaskApi(props.enterpriseId, { businessMode: businessMode.value, includeExisting: includeExisting.value, targetCount: targetCount.value });
+    const result = await createEnterpriseWorkspaceTransformationGenerationTaskApi(props.enterpriseId, { businessMode: businessMode.value, targetCount: targetCount.value });
     message.success(`已提交 ${result.total} 条成果转化草稿生成任务`);
-    window.setTimeout(() => void loadDrafts(), 800);
+    await loadDrafts();
   } finally { generating.value = false; }
 }
 
@@ -96,8 +120,7 @@ function toggle(id: string, checked: boolean) {
         <div class="generation__actions">
           <span>目标数量</span><InputNumber v-model:value="targetCount" :max="30" :min="1" :precision="0" />
           <Select v-model:value="businessMode" :options="businessModeOptions" style="width: 108px" />
-          <Checkbox v-model:checked="includeExisting">包含已关联 IP</Checkbox>
-          <Button :loading="generating" @click="generate">生成草稿</Button>
+          <Button :disabled="hasProcessingTask" :loading="generating" @click="generate">生成草稿</Button>
           <Button :loading="loading" @click="loadDrafts">刷新</Button>
           <Button type="primary" :loading="approving" @click="approve">审核入库</Button>
         </div>
@@ -108,9 +131,8 @@ function toggle(id: string, checked: boolean) {
           <Checkbox v-if="column.key === 'select'" :checked="selectedIds.includes(record.id)" :disabled="record.status !== 'reviewing'" @update:checked="(checked) => toggle(record.id, checked)" />
           <Tag v-else-if="column.key === 'status'" :color="statusColor(record.status)">{{ statusLabel(record.status) }}</Tag>
           <template v-else-if="column.key === 'name'">{{ payloadValue(record, 'transformation_name') }}</template>
-          <template v-else-if="column.key === 'year'">{{ payloadValue(record, 'transformation_year') }}</template>
           <template v-else-if="column.key === 'method'">{{ payloadValue(record, 'transformation_method') }}</template>
-          <template v-else-if="column.key === 'ips'">{{ payloadValue(record, 'related_ip_ids') }}</template>
+          <template v-else-if="column.key === 'ips'">{{ relatedIpCodeLabels(record) }}</template>
           <span v-else-if="column.key === 'remark'" class="generation__remark">{{ payloadValue(record, 'remark') }}</span>
         </template>
       </Table>

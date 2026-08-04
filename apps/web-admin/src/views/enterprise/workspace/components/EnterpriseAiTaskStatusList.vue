@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import type { EnterpriseWorkspaceAiTask } from '#/api';
 import type { TableColumnsType } from 'antdv-next';
+
+import type { EnterpriseWorkspaceAiTask } from '#/api';
 
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 
-import { Table, Tag } from 'antdv-next';
+import { Button, Modal, Table, Tag } from 'antdv-next';
 
-import { getEnterpriseWorkspaceAiTasksApi } from '#/api';
+import {
+  deleteEnterpriseWorkspaceAiTaskApi,
+  getEnterpriseWorkspaceAiTasksApi,
+} from '#/api';
+
+import { showActionFailure, showActionSuccess } from '../../../system/shared/action-feedback';
 
 defineOptions({ name: 'EnterpriseAiTaskStatusList' });
 
@@ -18,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ completed: [] }>();
 
 const tasks = shallowRef<EnterpriseWorkspaceAiTask[]>([]);
+const deletingTaskId = shallowRef<string>();
 let refreshTimer: null | number = null;
 let hasLoaded = false;
 let previousTaskStatuses = new Map<string, string>();
@@ -36,6 +43,7 @@ const rows = computed(() =>
     .filter((task) => task.status !== 'success')
     .flatMap((task) => taskSources(task).map((source, index) => ({
       id: `${task.id}-${index}`,
+      taskId: task.id,
       message: task.errorMessage ?? (task.status === 'failed' ? '后台处理失败' : '后台处理中'),
       scene: sceneLabels[task.scene] ?? task.scene,
       source,
@@ -50,6 +58,7 @@ const columns: TableColumnsType<(typeof rows.value)[number]> = [
   { key: 'status', title: '状态', width: 120 },
   { dataIndex: 'message', key: 'message', title: '处理说明', width: 280 },
   { dataIndex: 'submittedAt', key: 'submittedAt', title: '提交时间', width: 180 },
+  { key: 'actions', title: '操作', width: 84 },
 ];
 
 function taskSources(task: EnterpriseWorkspaceAiTask) {
@@ -104,6 +113,27 @@ async function loadTasks() {
   tasks.value = nextTasks;
 }
 
+function confirmDelete(taskId: string) {
+  Modal.confirm({
+    content: '仅删除失败任务记录，不会删除已上传的文件。',
+    okText: '删除',
+    okType: 'danger',
+    title: '删除失败任务',
+    onOk: async () => {
+      deletingTaskId.value = taskId;
+      try {
+        await deleteEnterpriseWorkspaceAiTaskApi(props.enterpriseId, taskId);
+        await loadTasks();
+        showActionSuccess('失败任务已删除');
+      } catch (error) {
+        showActionFailure(error);
+      } finally {
+        deletingTaskId.value = undefined;
+      }
+    },
+  });
+}
+
 watch(
   () => [props.active, props.enterpriseId, props.scenes.join(',')] as const,
   ([active]) => {
@@ -130,6 +160,16 @@ onBeforeUnmount(stopPolling);
         <Tag v-if="column.key === 'status'" :color="statusColor(record.status)">
           {{ statusLabel(record.status) }}
         </Tag>
+        <Button
+          v-else-if="column.key === 'actions' && record.status === 'failed'"
+          danger
+          :loading="deletingTaskId === record.taskId"
+          size="small"
+          type="link"
+          @click="confirmDelete(record.taskId)"
+        >
+          删除
+        </Button>
       </template>
     </Table>
   </section>

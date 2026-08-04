@@ -126,6 +126,7 @@ export namespace ClientEnterprisePropertyApi {
     authorizeDate?: null | string;
     hasTransformation: boolean;
     id: string;
+    ipCode?: null | string;
     ipLevel?: null | string;
     name?: null | string;
     number?: null | string;
@@ -141,6 +142,7 @@ export namespace ClientEnterprisePropertyApi {
   export interface TransformationGenerationDraftPayload
     extends Partial<Transformation> {
     review_warnings?: string[];
+    source_ip_code?: null | string;
     source_ip_name?: null | string;
     source_ip_num?: null | string;
   }
@@ -155,6 +157,7 @@ export namespace ClientEnterprisePropertyApi {
     authorizeDate?: null | string;
     hasResearchProject: boolean;
     id: string;
+    ipCode?: null | string;
     ipLevel?: null | string;
     name?: null | string;
     number?: null | string;
@@ -207,6 +210,7 @@ export namespace ClientEnterprisePropertyApi {
     number?: null | string;
     projectType?: null | string;
     relatedIpIds?: null | string;
+    relatedIpLabels?: null | string;
   }
 
   export interface ProductServiceGenerationSourceList {
@@ -217,6 +221,9 @@ export namespace ClientEnterprisePropertyApi {
   export interface ProductServiceGenerationDraftPayload
     extends Partial<ProductService> {
     ps_name_candidates?: string[];
+    related_ip_labels?: string;
+    related_rd_labels?: string;
+    related_transformation_labels?: string;
     review_warnings?: string[];
     source_ip_names?: string[];
     source_rd_names?: string[];
@@ -239,6 +246,7 @@ export namespace ClientEnterprisePropertyApi {
     id: string;
     ip: PropertyEvidenceNode[];
     name: string;
+    number?: null | string;
     ps: PropertyEvidenceNode[];
     transformation: PropertyEvidenceNode[];
   }
@@ -277,6 +285,20 @@ export namespace ClientEnterprisePropertyApi {
     changedRecords: number;
     repairedAt: string;
     scannedRecords: number;
+  }
+
+  export interface PropertyTechnologyFieldClassificationResult {
+    adapterStatus: string;
+    items: Array<{
+      confidence: 'high' | 'low' | 'medium';
+      field: null | string;
+      id: string;
+      recordType: string;
+      topLevel: null | string;
+    }>;
+    taskId?: string;
+    total: number;
+    updated: number;
   }
 
   export interface PropertyAiReadiness {
@@ -594,6 +616,12 @@ async function repairClientPropertyEvidenceRelationsApi() {
   );
 }
 
+async function classifyClientPropertyTechnologyFieldsApi() {
+  return requestClient.post<ClientEnterprisePropertyApi.PropertyTechnologyFieldClassificationResult>(
+    '/client/enterprise/property/technology-fields/classify',
+  );
+}
+
 async function updateClientIpRecognitionDraftApi(
   id: number | string,
   data: ClientEnterprisePropertyApi.IpRecognitionDraftPayload,
@@ -889,6 +917,7 @@ export {
   clearClientProductServiceApi,
   clearClientResearchProjectApi,
   clearClientTransformationRecordsApi,
+  classifyClientPropertyTechnologyFieldsApi,
   createClientIpRecognitionTaskApi,
   createClientProductServiceGenerationTaskApi,
   createClientResearchAutoMatchTaskApi,

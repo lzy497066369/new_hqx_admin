@@ -725,7 +725,7 @@ function getTaskStatusText(status: string) {
                 </td>
                 <td>{{ source.name || '-' }}</td>
                 <td>{{ formatIpType(source.type) }}</td>
-                <td>{{ source.number || '-' }}</td>
+                <td>{{ source.ipCode || source.number || '-' }}</td>
                 <td>{{ source.rightHolder || '-' }}</td>
                 <td>{{ source.authorizeDate || '-' }}</td>
               </tr>

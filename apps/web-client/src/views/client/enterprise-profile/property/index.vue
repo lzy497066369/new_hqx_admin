@@ -26,6 +26,7 @@ import {
   clearClientProductServiceApi,
   clearClientResearchProjectApi,
   clearClientTransformationRecordsApi,
+  classifyClientPropertyTechnologyFieldsApi,
   deleteClientIntellectualPropertyApi,
   deleteClientIpRecognitionDraftApi,
   deleteClientProductServiceApi,
@@ -79,6 +80,7 @@ const activeKey = shallowRef('intellectualProperty');
 const loading = shallowRef(false);
 const aiTaskAuditOpen = shallowRef(false);
 const evidenceRepairing = shallowRef(false);
+const techFieldClassifying = shallowRef(false);
 const importing = shallowRef(false);
 const ipImportOpen = shallowRef(false);
 const productServiceGenerateOpen = shallowRef(false);
@@ -150,10 +152,18 @@ const relationOptions = computed(() => ({
   contract: toOptions(contractRows.value, 'ht_name', 'ht_num'),
   invoice: toOptions(invoiceRows.value, 'fp_num'),
   ip: toIpOptions(intellectualPropertyRows.value),
-  ps: toOptions(productServiceRows.value, 'ps_name', 'ps_code'),
-  rd: toOptions(researchProjectRows.value, 'ky_project_name', 'ky_project_num'),
+  ps: toOptions(
+    sortPropertyRowsByIpCode(productServiceRows.value, 'product_service'),
+    'ps_name',
+    'ps_code',
+  ),
+  rd: toOptions(
+    sortPropertyRowsByIpCode(researchProjectRows.value, 'research_project'),
+    'ky_project_name',
+    'ky_project_num',
+  ),
   transformation: toOptions(
-    transformationRows.value,
+    sortPropertyRowsByIpCode(transformationRows.value, 'transformation'),
     'transformation_name',
     'transformation_code',
   ),
@@ -196,7 +206,10 @@ const tabs = computed<EnterpriseRecordTab[]>(() => [
     description: '维护专利、软著、外观设计等知识产权证书和状态。',
     emptyDescription: '暂无知识产权资料',
     key: 'intellectualProperty',
-    records: intellectualPropertyRows.value.map((row) => ({ ...row })),
+    records: sortPropertyRowsByIpCode(
+      intellectualPropertyRows.value,
+      'intellectual_property',
+    ),
     title: '知识产权',
   },
   {
@@ -204,7 +217,10 @@ const tabs = computed<EnterpriseRecordTab[]>(() => [
     description: '记录成果转化年度、方式、收入和证明材料。',
     emptyDescription: '暂无成果转化资料',
     key: 'transformation',
-    records: transformationRows.value.map((row) => ({ ...row })),
+    records: sortPropertyRowsByIpCode(
+      transformationRows.value,
+      'transformation',
+    ),
     title: '成果转化',
   },
   {
@@ -212,7 +228,10 @@ const tabs = computed<EnterpriseRecordTab[]>(() => [
     description: '维护研发项目立项、费用、核心技术、创新点和阶段成果。',
     emptyDescription: '暂无研发项目资料',
     key: 'researchProject',
-    records: researchProjectRows.value.map((row) => ({ ...row })),
+    records: sortPropertyRowsByIpCode(
+      researchProjectRows.value,
+      'research_project',
+    ),
     title: '研发项目 RD',
   },
   {
@@ -220,7 +239,10 @@ const tabs = computed<EnterpriseRecordTab[]>(() => [
     description: '沉淀高新技术产品/服务、收入口径和证明材料。',
     emptyDescription: '暂无高新产品/服务资料',
     key: 'productService',
-    records: productServiceRows.value.map((row) => ({ ...row })),
+    records: sortPropertyRowsByIpCode(
+      productServiceRows.value,
+      'product_service',
+    ),
     title: '高新产品 PS',
   },
 ]);
@@ -240,7 +262,10 @@ watch(
 );
 
 const localEvidenceChains = computed(() =>
-  researchProjectRows.value.map((rd) => {
+  sortPropertyRowsByIpCode(
+    researchProjectRows.value,
+    'research_project',
+  ).map((rd) => {
     const rdId = String(rd.id ?? '');
     const ipIds = parseRelationIds(rd.related_ip_ids);
     const psIds = uniqueStrings([
@@ -272,14 +297,23 @@ const localEvidenceChains = computed(() =>
       ],
       id: String(rd.id ?? rd.ky_project_num ?? rd.ky_project_name),
       ip: findRelatedNamesByIds(
-        ipIds,
+        sortRelationIdsByIpCode(ipIds),
         intellectualPropertyRows.value,
         'soft_work_name',
       ),
       name: rd.ky_project_name || rd.ky_project_num || '未命名RD项目',
-      ps: findRelatedNamesByIds(psIds, productServiceRows.value, 'ps_name'),
+      number: rd.ky_project_num ?? null,
+      ps: findRelatedNamesByIds(
+        sortRelationIdsByIpCode(psIds, productServiceRows.value, 'product_service'),
+        productServiceRows.value,
+        'ps_name',
+      ),
       transformation: findRelatedNamesByIds(
-        transformationIds,
+        sortRelationIdsByIpCode(
+          transformationIds,
+          transformationRows.value,
+          'transformation',
+        ),
         transformationRows.value,
         'transformation_name',
       ),
@@ -294,11 +328,17 @@ const evidenceChains = computed(() => {
 
   return evidenceSummary.value.chains.map((chain) => ({
     ...chain,
-    ip: chain.ip.map((item) => item.name),
-    ps: chain.ps.map((item) => item.name),
-    transformation: chain.transformation.map((item) => item.name),
+    ip: chain.ip.map(formatEvidenceNodeLabel),
+    ps: chain.ps.map(formatEvidenceNodeLabel),
+    transformation: chain.transformation.map(formatEvidenceNodeLabel),
   }));
 });
+
+function formatEvidenceNodeLabel(
+  item: ClientEnterprisePropertyApi.PropertyEvidenceNode,
+) {
+  return item.number ? `${item.number} - ${item.name}` : item.name;
+}
 
 const localEvidenceGaps = computed(() => [
   ...localEvidenceChains.value.flatMap((chain) =>
@@ -546,6 +586,28 @@ async function handleRepairEvidenceRelations() {
     message.error(error instanceof Error ? error.message : '证据链修复失败');
   } finally {
     evidenceRepairing.value = false;
+  }
+}
+
+async function handleClassifyTechnologyFields() {
+  if (!store.currentCompany) {
+    message.warning('请先选择当前企业');
+    return;
+  }
+
+  techFieldClassifying.value = true;
+  try {
+    const result = await classifyClientPropertyTechnologyFieldsApi();
+    await loadRecords();
+    message.success(
+      result.updated > 0
+        ? `已识别并回填 ${result.updated} 条技术领域`
+        : '没有需要识别的技术领域',
+    );
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '技术领域识别失败');
+  } finally {
+    techFieldClassifying.value = false;
   }
 }
 
@@ -960,7 +1022,7 @@ function toOptions<T extends Record<string, unknown>>(
   nameField: keyof T,
   codeField?: keyof T,
 ): EnterpriseOption[] {
-  return rows
+  return [...rows]
     .filter((row) => row.id !== undefined && row.id !== null)
     .map((row) => {
       const code = codeField ? row[codeField] : null;
@@ -979,7 +1041,7 @@ function toOptions<T extends Record<string, unknown>>(
 function toIpOptions(
   rows: ClientEnterprisePropertyApi.IntellectualProperty[],
 ): EnterpriseOption[] {
-  return rows
+  return sortPropertyRowsByIpCode(rows, 'intellectual_property')
     .filter((row) => row.id !== undefined && row.id !== null)
     .map((row) => {
       const code = row.ip_code || row.soft_work_num || '';
@@ -999,6 +1061,91 @@ function withRelationOptions(
     ...column,
     options: optionsMap[column.field] ?? column.options,
   }));
+}
+
+function sortPropertyRowsByIpCode<T>(
+  rows: T[],
+  recordType: string,
+): T[] {
+  return [...rows].sort((left, right) => {
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const rankDiff =
+      getPropertyRowIpRank(leftRecord, recordType) -
+      getPropertyRowIpRank(rightRecord, recordType);
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+
+    return getPropertyRowCode(leftRecord, recordType).localeCompare(
+      getPropertyRowCode(rightRecord, recordType),
+      'zh-CN',
+      { numeric: true },
+    );
+  });
+}
+
+function getPropertyRowIpRank(
+  row: Record<string, unknown>,
+  recordType: string,
+): number {
+  if (recordType === 'intellectual_property') {
+    return getIpCodeRank(row.ip_code);
+  }
+
+  const relatedIpIds = parseRelationIds(row.related_ip_ids as null | string | undefined);
+  return relatedIpIds.length > 0
+    ? Math.min(...relatedIpIds.map((id) => getIpCodeRankById(id)))
+    : Number.MAX_SAFE_INTEGER;
+}
+
+function getPropertyRowCode(
+  row: Record<string, unknown>,
+  recordType: string,
+): string {
+  const codeField = {
+    intellectual_property: 'ip_code',
+    product_service: 'ps_code',
+    research_project: 'ky_project_num',
+    transformation: 'transformation_code',
+  }[recordType];
+  return codeField ? String(row[codeField] ?? '') : '';
+}
+
+function getIpCodeRank(value: unknown): number {
+  const match = String(value ?? '').match(/^IP(\d+)$/u);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+function getIpCodeRankById(id: string): number {
+  const row = intellectualPropertyRows.value.find(
+    (item) => String(item.id ?? '') === id,
+  );
+  return getIpCodeRank(row?.ip_code);
+}
+
+function sortRelationIdsByIpCode(
+  ids: string[],
+  rows: Record<string, unknown>[] = intellectualPropertyRows.value,
+  recordType = 'intellectual_property',
+) {
+  if (recordType === 'intellectual_property') {
+    return [...ids].sort(
+      (left, right) => getIpCodeRankById(left) - getIpCodeRankById(right),
+    );
+  }
+
+  const rowById = new Map(rows.map((row) => [String(row.id ?? ''), row]));
+  return [...ids].sort((left, right) => {
+    const rankDiff =
+      getPropertyRowIpRank(rowById.get(left) ?? {}, recordType) -
+      getPropertyRowIpRank(rowById.get(right) ?? {}, recordType);
+    return rankDiff || getPropertyRowCode(rowById.get(left) ?? {}, recordType).localeCompare(
+      getPropertyRowCode(rowById.get(right) ?? {}, recordType),
+      'zh-CN',
+      { numeric: true },
+    );
+  });
 }
 
 function findRelatedNamesByIds<T extends Record<string, unknown>>(
@@ -1128,6 +1275,13 @@ function uniqueStrings(values: string[]) {
             >
               修复证据链
             </Button>
+            <Button
+              size="small"
+              :loading="techFieldClassifying"
+              @click="handleClassifyTechnologyFields"
+            >
+              识别技术领域
+            </Button>
             <Button size="small" type="primary" @click="topologyOpen = true">
               查看关系拓扑图
             </Button>
@@ -1226,7 +1380,10 @@ function uniqueStrings(values: string[]) {
             :key="chain.id"
             class="evidence-chain__item"
           >
-            <strong>{{ chain.name }}</strong>
+            <strong>
+              <template v-if="chain.number">{{ chain.number }} - </template>
+              {{ chain.name }}
+            </strong>
             <span>IP：{{ chain.ip.join('、') || '未关联' }}</span>
             <span>PS：{{ chain.ps.join('、') || '未关联' }}</span>
             <span>成果：{{ chain.transformation.join('、') || '未关联' }}</span>

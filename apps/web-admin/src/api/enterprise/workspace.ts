@@ -133,6 +133,7 @@ export interface EnterpriseEvidenceChain {
     title: string;
   }>;
   nodes: Array<{
+    code: string;
     id: string;
     links: Partial<Record<EnterpriseEvidenceChainNodeType, string[]>>;
     name: string;
@@ -852,7 +853,6 @@ export interface EnterpriseWorkspaceTransformation {
   transformationCode: null | string;
   transformationMethod: null | string;
   transformationName: null | string;
-  transformationYear: null | string;
 }
 export type EnterpriseWorkspaceTransformationInput = Omit<
   EnterpriseWorkspaceTransformation,
@@ -1531,6 +1531,15 @@ async function getEnterpriseWorkspaceAiTasksApi(enterpriseId: string) {
   }>(`/enterprise-workspace/enterprises/${enterpriseId}/ai-tasks`);
 }
 
+async function deleteEnterpriseWorkspaceAiTaskApi(
+  enterpriseId: string,
+  taskId: string,
+) {
+  return requestClient.delete<{ success: boolean; taskId: string }>(
+    `/enterprise-workspace/enterprises/${enterpriseId}/ai-tasks/${taskId}`,
+  );
+}
+
 async function approveEnterpriseWorkspaceIpRecognitionDraftsApi(
   enterpriseId: string,
   ids: string[],
@@ -1777,7 +1786,7 @@ async function deleteEnterpriseWorkspaceTransformationApi(
 
 async function createEnterpriseWorkspaceTransformationGenerationTaskApi(
   enterpriseId: string,
-  data: { businessMode?: 'auto' | 'mixed' | 'product' | 'service'; includeExisting?: boolean; ipIds?: string[]; targetCount?: number } = {},
+  data: { businessMode?: 'auto' | 'mixed' | 'product' | 'service'; ipIds?: string[]; targetCount?: number } = {},
 ) {
   return requestClient.post<{ taskId: string; total: number }>(
     `/enterprise-workspace/enterprises/${enterpriseId}/properties/transformations/generation/tasks`,
@@ -2193,6 +2202,7 @@ export {
   getEnterpriseWorkspaceIntellectualPropertiesApi,
   getEnterpriseWorkspaceIpRecognitionDraftsApi,
   getEnterpriseWorkspaceAiTasksApi,
+  deleteEnterpriseWorkspaceAiTaskApi,
   getEnterpriseWorkspaceResearchProjectsApi,
   getEnterpriseWorkspaceResearchGenerationDraftsApi,
   getEnterpriseWorkspaceProductServicesApi,
